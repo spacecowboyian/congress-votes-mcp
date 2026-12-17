@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Script } from "node:vm";
 import { ruleForVote, requiredYeas, watchHtml } from "../src/watch.js";
 import worker from "../src/worker.js";
+import { widgetHtml } from "../src/generated-widget.js";
 
 test("House suspension threshold excludes Present and Not Voting", () => {
   const rule = ruleForVote({ chamber: "House", question: "On Motion to Suspend the Rules and Concur in the Senate Amendments" });
@@ -43,15 +44,24 @@ test("MCP watch tool exposes an inline app resource and a text fallback", async 
   };
   const tools = (await rpc("tools/list")).tools;
   const watch = tools.find(t => t.name === "watch_vote");
-  assert.equal(watch._meta.ui.resourceUri, "ui://congress-votes/watch-v1.html");
+  assert.equal(watch._meta.ui.resourceUri, "ui://congress-votes/watch-v2.html");
   const resource = (await rpc("resources/read", { uri: watch._meta.ui.resourceUri })).contents[0];
   assert.equal(resource.mimeType, "text/html;profile=mcp-app");
   assert.match(resource.text, /Congress Votes live watch/);
+  assert.equal(resource.text, widgetHtml);
+  assert.doesNotMatch(resource.text, /__WIDGET_JS__/);
+  const scripts = [...resource.text.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1);
+  assert.doesNotThrow(() => new Script(scripts[0][1]));
   assert.deepEqual(resource._meta.ui.csp.connectDomains, ["https://example.test"]);
+  assert.equal(resource._meta.ui.domain, "https://example.test");
   const result = await rpc("tools/call", { name: "watch_vote", arguments: { chamber: "Senate" } });
   assert.equal(result.structuredContent.votes[0].yeas, 67);
   assert.equal(result.structuredContent.votes[0].members, undefined);
   assert.match(result.content[0].text, /"yeas":67/);
   const latest = await worker.fetch(new Request("https://example.test/v1/latest.json"), env);
   assert.equal(latest.headers.get("access-control-allow-origin"), "*");
+  const preflight = await worker.fetch(new Request("https://example.test/mcp", { method: "OPTIONS", headers: { Origin: "http://localhost:8080", "Access-Control-Request-Method": "POST" } }), { ...env, ALLOWED_ORIGINS: "http://localhost:8080" });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), "http://localhost:8080");
 });

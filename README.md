@@ -28,6 +28,7 @@ Run `python3 scripts/publisher.py --once --dry-run` to write and inspect the san
 `npm test` checks snapshot sanitization and meaningful-change detection. `npm run test:integration` replays idle → active → tally → source error → official against local Wrangler after applying the local migration. The replay refuses any non-local endpoint.
 
 Run `npm run build:widget` after editing `ui/widget.js` or `ui/widget.html`; commit the updated `src/generated-widget.js`. CI verifies that generated file matches the source.
+The resource URI is versioned because ChatGPT can cache widget HTML by URI. The build test parses the served inline script and rejects an unexpanded template marker.
 
 ## Deploys from GitHub
 

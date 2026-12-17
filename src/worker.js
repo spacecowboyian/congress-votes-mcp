@@ -3,7 +3,7 @@ import { widgetHtml } from "./generated-widget.js";
 
 const PROTOCOL_VERSION = "2025-11-25";
 const MAX_BODY_BYTES = 900_000;
-const WIDGET_URI = "ui://congress-votes/watch-v1.html";
+const WIDGET_URI = "ui://congress-votes/watch-v2.html";
 const TOOL_DEFS = [
   {
     name: "watch_vote",
@@ -129,6 +129,11 @@ async function mcp(request, env) {
   const allowed = new Set((env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean));
   allowed.add(self);
   if (origin && !allowed.has(origin)) return error("Origin not allowed", 403);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Accept, MCP-Protocol-Version, MCP-Session-Id, Last-Event-ID",
+    "Access-Control-Max-Age": "600"
+  } });
   if (request.method === "GET" || request.method === "DELETE") return new Response(null, { status: 405, headers: { Allow: "POST" } });
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
   const accept = request.headers.get("Accept") || "";
@@ -145,7 +150,7 @@ async function mcp(request, env) {
   else if (body.method === "resources/read") {
     if (body.params?.uri !== WIDGET_URI) return rpcError(body.id, -32002, "Resource not found");
     result = { contents: [{ uri: WIDGET_URI, mimeType: "text/html;profile=mcp-app", text: widgetHtml,
-      _meta: { ui: { csp: { connectDomains: [self] } } } }] };
+      _meta: { ui: { domain: self, csp: { connectDomains: [self] } } } }] };
   }
   else if (body.method === "tools/call") {
     const snapshot = await getSnapshot(env.DB);
@@ -201,7 +206,17 @@ export default {
       }
       if (url.pathname === "/mcp/server-card" && request.method === "GET") return json(card(url.origin), 200, { "Content-Type": "application/mcp-server-card+json" });
       if (["/.well-known/ai-catalog.json", "/.well-known/ard.json"].includes(url.pathname) && request.method === "GET") return json(catalog(url.origin), 200, { "Content-Type": "application/ai-catalog+json" });
-      if (url.pathname === "/mcp") return mcp(request, env);
+      if (url.pathname === "/mcp") {
+        const response = await mcp(request, env);
+        const origin = request.headers.get("Origin");
+        const allowed = new Set((env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean));
+        allowed.add(url.origin);
+        if (origin && allowed.has(origin)) {
+          response.headers.set("Access-Control-Allow-Origin", origin);
+          response.headers.set("Vary", "Origin");
+        }
+        return response;
+      }
       return error("Not found", 404);
     } catch (e) { return error(`Server error: ${e.message}`, 500); }
   }
