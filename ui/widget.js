@@ -1,0 +1,89 @@
+import { App } from "@modelcontextprotocol/ext-apps";
+import { ruleForVote, requiredYeas } from "../src/watch.js";
+
+const API = "https://congress-votes-mcp.congress-votes-mcp.workers.dev/v1/latest.json";
+const app = new App({ name: "Congress Votes live watch", version: "0.1.0" });
+const element = id => document.getElementById(id);
+let chamber = null;
+let voteKey = null;
+let active = false;
+let timer = null;
+let polling = false;
+
+function formatTime(value) {
+  const date = new Date(value || "");
+  return Number.isFinite(date.getTime()) ? date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "";
+}
+
+function chooseVote(snapshot) {
+  const votes = (snapshot.votes || []).filter(v => (!chamber || v.chamber === chamber) && (!voteKey || v.key === voteKey));
+  return votes.find(v => v.status === "live") || votes[0] || null;
+}
+
+function render(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.votes)) return;
+  const vote = chooseVote(snapshot);
+  if (!vote) {
+    element("title").textContent = "No vote available";
+    element("status").textContent = "Idle";
+    element("freshness").textContent = snapshot.freshness?.status || "Unavailable";
+    return;
+  }
+  active = vote.status === "live";
+  const y = Number(vote.yeas) || 0, n = Number(vote.nays) || 0, cast = y + n;
+  const rule = ruleForVote(vote), required = requiredYeas(rule, y, n);
+  element("title").textContent = vote.description || vote.measure || "Floor vote";
+  element("subtitle").textContent = [vote.chamber, vote.measure, vote.question].filter(Boolean).join(" · ");
+  element("status").textContent = active ? "Live observation" : "Final · " + (vote.result || "Vote complete");
+  element("yeas").textContent = vote.yeas ?? "—";
+  element("nays").textContent = vote.nays ?? "—";
+  element("present").textContent = vote.present ?? "—";
+  element("threshold").textContent = rule && required != null ? `${required} yea needed · ${rule.label.toLowerCase()}` : rule ? rule.label : "Threshold not verified for this motion";
+  element("fill").style.width = cast ? `${100 * y / cast}%` : "0%";
+  element("marker").style.display = rule ? "block" : "none";
+  if (rule) element("marker").style.left = `${100 * rule.numerator / rule.denominator}%`;
+  element("meter").setAttribute("aria-label", `${y} yea and ${n} nay; ${required ?? "unknown"} yea needed`);
+  element("note").textContent = active ? "Observed tally may change. Official result follows the roll call." : "Final result from the published roll call.";
+  element("time").textContent = formatTime(vote.final_at || vote.updated_at || snapshot.observed_at);
+  const freshness = snapshot.freshness || {};
+  element("freshness").textContent = freshness.status === "stale" ? `Source stale · checked ${freshness.age_seconds ?? "?"}s ago` : freshness.age_seconds != null ? `Checked ${freshness.age_seconds}s ago` : "Source unavailable";
+  const source = vote.final_source || vote.source;
+  element("source").replaceChildren();
+  if (typeof source === "string" && source.startsWith("https://")) {
+    const link = document.createElement("a"); link.href = source; link.textContent = "Source"; link.target = "_blank"; link.rel = "noopener"; element("source").append(link);
+  }
+  const events = (snapshot.events || []).filter(e => e.vote_key === vote.key)
+    .sort((a, b) => Date.parse(b.occurred_at || b.time || 0) - Date.parse(a.occurred_at || a.time || 0))
+    .slice(0, 6);
+  element("events").replaceChildren();
+  for (const event of events) {
+    const item = document.createElement("li");
+    item.textContent = `${formatTime(event.occurred_at || event.time)} · ${event.text || event.kind}`;
+    element("events").append(item);
+  }
+}
+
+app.ontoolinput = ({ arguments: input }) => {
+  chamber = input?.chamber === "House" || input?.chamber === "Senate" ? input.chamber : null;
+  voteKey = typeof input?.vote_key === "string" ? input.vote_key : null;
+};
+app.ontoolresult = result => render(result.structuredContent);
+app.connect().catch(() => { element("status").textContent = "Connection unavailable"; });
+
+async function poll() {
+  if (polling) return;
+  polling = true;
+  clearTimeout(timer);
+  try {
+    const response = await fetch(API, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    render(await response.json());
+  } catch {
+    element("freshness").textContent = "Connection unavailable";
+  } finally {
+    polling = false;
+    timer = setTimeout(poll, active && document.visibilityState !== "hidden" ? 5000 : 30000);
+  }
+}
+poll();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(); });

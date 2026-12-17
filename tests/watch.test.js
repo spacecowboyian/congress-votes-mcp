@@ -32,3 +32,26 @@ test("watch page is served and advertised by the endpoint directory", async () =
   const directory = await worker.fetch(new Request("https://example.test/v1/index.json"), {});
   assert.equal((await directory.json()).endpoints.watch, "https://example.test/watch");
 });
+
+test("MCP watch tool exposes an inline app resource and a text fallback", async () => {
+  const snapshot = { schema_version: 1, published_at: new Date().toISOString(), last_checked_at: new Date().toISOString(), active_votes: ["senate-test"], votes: [{ key: "senate-test", chamber: "Senate", status: "live", measure: "H.R. 185", yeas: 67, nays: 31, members: [{ name: "private" }] }], events: [{ vote_key: "senate-test", kind: "tally", text: "67–31" }], source_status: {} };
+  const env = { DB: { prepare: () => ({ first: async () => ({ payload: JSON.stringify(snapshot) }) }) } };
+  const rpc = async (method, params) => {
+    const response = await worker.fetch(new Request("https://example.test/mcp", { method: "POST", headers: { Accept: "application/json, text/event-stream", "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), env);
+    assert.equal(response.status, 200);
+    return (await response.json()).result;
+  };
+  const tools = (await rpc("tools/list")).tools;
+  const watch = tools.find(t => t.name === "watch_vote");
+  assert.equal(watch._meta.ui.resourceUri, "ui://congress-votes/watch-v1.html");
+  const resource = (await rpc("resources/read", { uri: watch._meta.ui.resourceUri })).contents[0];
+  assert.equal(resource.mimeType, "text/html;profile=mcp-app");
+  assert.match(resource.text, /Congress Votes live watch/);
+  assert.deepEqual(resource._meta.ui.csp.connectDomains, ["https://example.test"]);
+  const result = await rpc("tools/call", { name: "watch_vote", arguments: { chamber: "Senate" } });
+  assert.equal(result.structuredContent.votes[0].yeas, 67);
+  assert.equal(result.structuredContent.votes[0].members, undefined);
+  assert.match(result.content[0].text, /"yeas":67/);
+  const latest = await worker.fetch(new Request("https://example.test/v1/latest.json"), env);
+  assert.equal(latest.headers.get("access-control-allow-origin"), "*");
+});

@@ -1,8 +1,16 @@
 import { watchHtml } from "./watch.js";
+import { widgetHtml } from "./generated-widget.js";
 
 const PROTOCOL_VERSION = "2025-11-25";
 const MAX_BODY_BYTES = 900_000;
+const WIDGET_URI = "ui://congress-votes/watch-v1.html";
 const TOOL_DEFS = [
+  {
+    name: "watch_vote",
+    description: "Show a live congressional vote widget inside the chat. Use when someone asks to watch a House or Senate vote happen. The widget refreshes observed counts and events; current data remains available as text in clients without MCP Apps UI.",
+    inputSchema: { type: "object", properties: { chamber: { type: "string", enum: ["House", "Senate"] }, vote_key: { type: "string" } }, additionalProperties: false },
+    _meta: { ui: { resourceUri: WIDGET_URI }, "openai/outputTemplate": WIDGET_URI }
+  },
   {
     name: "get_live_vote",
     description: "Get the latest observed congressional floor vote, its current tally, source links and freshness. Returns an idle status when no vote is active. For a visual watch page, open /watch?chamber=House or /watch?chamber=Senate on this server.",
@@ -130,14 +138,29 @@ async function mcp(request, env) {
   if (!body || body.jsonrpc !== "2.0" || typeof body.method !== "string") return rpcError(body?.id ?? null, -32600, "Invalid request");
   if (body.id === undefined) return new Response(null, { status: 202 });
   let result;
-  if (body.method === "initialize") result = { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: "dev.congress-votes-mcp/congress-votes", version: "0.1.0" }, instructions: "Public congressional vote observations. Check freshness and source links; caption tallies are preliminary until official rolls publish. When someone wants to watch a vote happen, send them to this server's /watch page (optionally ?chamber=House or ?chamber=Senate); it refreshes live data and catches up through recorded observations without inventing a replay." };
+  if (body.method === "initialize") result = { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {}, resources: {}, extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } }, serverInfo: { name: "dev.congress-votes-mcp/congress-votes", version: "0.1.0" }, instructions: "Public congressional vote observations. Call watch_vote when someone asks to watch a vote happen; compatible clients show its live widget in chat. Check freshness and source links; caption tallies are preliminary until official rolls publish." };
   else if (body.method === "ping") result = {};
   else if (body.method === "tools/list") result = { tools: TOOL_DEFS };
+  else if (body.method === "resources/list") result = { resources: [{ uri: WIDGET_URI, name: "Congress Votes live watch", description: "Inline live House or Senate vote display", mimeType: "text/html;profile=mcp-app" }] };
+  else if (body.method === "resources/read") {
+    if (body.params?.uri !== WIDGET_URI) return rpcError(body.id, -32002, "Resource not found");
+    result = { contents: [{ uri: WIDGET_URI, mimeType: "text/html;profile=mcp-app", text: widgetHtml,
+      _meta: { ui: { csp: { connectDomains: [self] } } } }] };
+  }
   else if (body.method === "tools/call") {
     const snapshot = await getSnapshot(env.DB);
     const args = body.params?.arguments || {};
     let value;
     switch (body.params?.name) {
+      case "watch_vote": {
+        const votes = (snapshot?.votes || []).filter(v => (!args.chamber || v.chamber === args.chamber) && (!args.vote_key || v.key === args.vote_key));
+        const vote = votes.find(v => v.status === "live") || votes[0] || null;
+        const publicVote = vote ? Object.fromEntries(Object.entries(vote).filter(([key]) => !["members", "parties"].includes(key))) : null;
+        value = { schema_version: 1, status: vote?.status === "live" ? "active" : "idle", votes: publicVote ? [publicVote] : [],
+          events: vote ? (snapshot?.events || []).filter(e => e.vote_key === vote.key).slice(0, 20) : [],
+          freshness: freshness(snapshot), source_status: snapshot?.source_status || {}, published_at: snapshot?.published_at || null };
+        break;
+      }
       case "get_live_vote": {
         const votes = (snapshot?.votes || []).filter(v => !args.chamber || v.chamber === args.chamber);
         const active = votes.find(v => v.status === "live") || null;
@@ -169,7 +192,7 @@ export default {
       if (url.pathname === "/v1/latest.json") {
         if (request.method === "PUT") return putSnapshot(request, env);
         if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET, PUT" } });
-        return json(publicSnapshot(await getSnapshot(env.DB)));
+        return json(publicSnapshot(await getSnapshot(env.DB)), 200, { "Access-Control-Allow-Origin": "*" });
       }
       if (url.pathname === "/v1/index.json" && request.method === "GET") return json(index(url.origin));
       if (url.pathname === "/watch") {
