@@ -51,6 +51,15 @@ def export() -> tuple[int, int]:
         record = {"schema_version": 1, "date_utc": date, "vote": sanitized["votes"][0],
                   "events": sorted(sanitized["events"], key=lambda item: item.get("occurred_at") or item.get("time") or "")}
         relative = f"{date}/{key}.json"
+        previous_path = DATA / relative
+        if previous_path.exists():
+            previous = json.loads(previous_path.read_text())
+            revisions = previous.get("revisions", [])
+            if previous.get("vote") != record["vote"] or previous.get("events") != record["events"]:
+                revisions = [*revisions, {"superseded_at": recorded_at, "vote": previous.get("vote"),
+                                          "events": previous.get("events", [])}]
+            if revisions:
+                record["revisions"] = revisions
         by_day.setdefault(date, []).append({"key": key, "chamber": vote.get("chamber"),
                                              "measure": vote.get("measure"), "path": relative})
         changed += write_if_changed(DATA / relative, record)

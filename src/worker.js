@@ -152,7 +152,7 @@ async function mcp(request, env) {
   return json({ jsonrpc: "2.0", id: body.id, result });
 }
 function index(origin) {
-  return { schema_version: 1, name: "Congress Votes", description: "Public congressional floor vote observations with source links and freshness.", endpoints: { latest: `${origin}/v1/latest.json`, mcp: `${origin}/mcp`, mcp_server_card: `${origin}/mcp/server-card`, archive_search: `${origin}/mcp` }, freshness: { active_window_seconds: 30, idle_window_seconds: 120 } };
+  return { schema_version: 1, name: "Congress Votes", description: "Public congressional floor vote observations with source links and freshness.", endpoints: { latest: `${origin}/v1/latest.json`, mcp: `${origin}/mcp`, mcp_server_card: `${origin}/mcp/server-card`, archive_index: "https://raw.githubusercontent.com/spacecowboyian/congress-votes-mcp/main/data/index.json" }, freshness: { active_window_seconds: 30, idle_window_seconds: 120 } };
 }
 function card(origin) {
   return { "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json", name: "dev.congress-votes-mcp/congress-votes", title: "Congress Votes", description: "Current and historical congressional floor votes with source links and freshness.", version: "0.1.0", remotes: [{ type: "streamable-http", url: `${origin}/mcp`, supportedProtocolVersions: [PROTOCOL_VERSION] }], repository: { source: "github", url: "https://github.com/spacecowboyian/congress-votes-mcp" } };
