@@ -1,0 +1,30 @@
+{
+  "date_utc": "2026-12-17",
+  "schema_version": 1,
+  "votes": [
+    {
+      "chamber": "House",
+      "key": "house-2026-378",
+      "measure": "H.R. 9237",
+      "path": "2026-12-17/house-2026-378.json"
+    },
+    {
+      "chamber": "House",
+      "key": "house-2026-379",
+      "measure": "H.R. 185",
+      "path": "2026-12-17/house-2026-379.json"
+    },
+    {
+      "chamber": "House",
+      "key": "house-2026-380",
+      "measure": "H.R. 8730",
+      "path": "2026-12-17/house-2026-380.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-316",
+      "measure": "H.R. 185",
+      "path": "2026-12-17/senate-119-2-316.json"
+    }
+  ]
+}
