@@ -1,0 +1,43 @@
+# Congress Votes MCP
+
+Public, read-only congressional vote data from the local Mac collector. The collector and publisher run independently of the website. A Cloudflare Worker stores the latest sanitized snapshot in D1 and serves JSON and MCP over HTTPS. Completed votes remain searchable in D1.
+
+## Endpoints
+
+- `GET /v1/latest.json`: current snapshot, source links, timestamps, and computed freshness (`Cache-Control: no-store`).
+- `GET /v1/index.json`: endpoint directory.
+- `POST /mcp`: stateless MCP Streamable HTTP, protocol `2025-11-25`, with `get_live_vote`, `get_vote_timeline`, and `search_past_votes`.
+- `GET /mcp/server-card` and `GET /.well-known/ai-catalog.json`: machine discovery.
+- `PUT /v1/latest.json`: authenticated publisher only. Older or duplicate snapshots are rejected.
+
+Caption observations may be preliminary. Official roll calls are retained as final records. Clients should inspect `freshness`, `source_status`, and each record's `source`.
+
+## Local development
+
+Requires Node 20+ and Python 3.9+. `npm ci`, then `npm run db:migrate:local`. Put `PUBLISH_TOKEN=test-token` in an untracked `.dev.vars` file and run `npm run dev`. The collector state is read from `~/congress-vote-live/data/live_state.json`.
+
+Run `python3 scripts/publisher.py --once --dry-run` to write and inspect the sanitized local snapshot. To publish to local Wrangler, set `ENDPOINT=http://127.0.0.1:8788` and `PUBLISH_TOKEN=test-token` as environment variables and run the publisher once. Public deployment requires HTTPS; HTTP is accepted only for loopback testing.
+
+## Cloudflare deployment
+
+1. Authenticate with `npx wrangler login` and create the free D1 database: `npx wrangler d1 create congress-votes`.
+2. Replace the placeholder `database_id` in `wrangler.jsonc` with the returned UUID.
+3. Apply `npm run db:migrate:remote` and deploy with `npm run deploy`.
+4. Generate a random token, set it as the Worker secret with `npx wrangler secret put PUBLISH_TOKEN`, and save the same token in `~/.config/congress-votes-mcp/publisher.env` with mode `0600`:
+
+   ```text
+   ENDPOINT=https://congress-votes-mcp.<your-subdomain>.workers.dev
+   PUBLISH_TOKEN=<random-token>
+   ```
+
+5. Run `python3 scripts/publisher.py --once`, check the public GET readback, then load the supplied launch agent from `ops/com.ian.congress-votes-publisher.plist` after replacing `IAN_HOME` with the absolute home path.
+
+Never commit the token, the local state, or raw caption captures. The publisher stores a local snapshot and append-only publication log at `~/.local/state/congress-votes-publisher/` before uploading. It checks the collector every 5 seconds and sends changed state immediately, with a heartbeat every 10 seconds while a vote is active or 60 seconds while idle.
+
+## Rollback
+
+Unload the publisher launch agent to stop writes. Revert and redeploy the Worker commit to restore the previous endpoint code. The D1 database can be left in place so historical vote records are preserved.
+
+## Sources and formats
+
+This implements the [Notion public MCP plan](https://app.notion.com/p/439d817c970381b99cc9ef0b2fcdd5a7). Discovery follows the [AI Catalog 0.9 release candidate](https://ai-catalog.io/spec/) and [MCP Server Card v1 schema](https://github.com/modelcontextprotocol/ext-server-card/blob/main/schema.json). The endpoint uses [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
