@@ -1,9 +1,11 @@
+import { watchHtml } from "./watch.js";
+
 const PROTOCOL_VERSION = "2025-11-25";
 const MAX_BODY_BYTES = 900_000;
 const TOOL_DEFS = [
   {
     name: "get_live_vote",
-    description: "Get the latest observed congressional floor vote, its current tally, source links and freshness. Returns an idle status when no vote is active.",
+    description: "Get the latest observed congressional floor vote, its current tally, source links and freshness. Returns an idle status when no vote is active. For a visual watch page, open /watch?chamber=House or /watch?chamber=Senate on this server.",
     inputSchema: { type: "object", properties: { chamber: { type: "string", enum: ["House", "Senate"] } }, additionalProperties: false }
   },
   {
@@ -128,7 +130,7 @@ async function mcp(request, env) {
   if (!body || body.jsonrpc !== "2.0" || typeof body.method !== "string") return rpcError(body?.id ?? null, -32600, "Invalid request");
   if (body.id === undefined) return new Response(null, { status: 202 });
   let result;
-  if (body.method === "initialize") result = { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: "dev.congress-votes-mcp/congress-votes", version: "0.1.0" }, instructions: "Public congressional vote observations. Check freshness and source links; caption tallies are preliminary until official rolls publish." };
+  if (body.method === "initialize") result = { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: "dev.congress-votes-mcp/congress-votes", version: "0.1.0" }, instructions: "Public congressional vote observations. Check freshness and source links; caption tallies are preliminary until official rolls publish. When someone wants to watch a vote happen, send them to this server's /watch page (optionally ?chamber=House or ?chamber=Senate); it refreshes live data and catches up through recorded observations without inventing a replay." };
   else if (body.method === "ping") result = {};
   else if (body.method === "tools/list") result = { tools: TOOL_DEFS };
   else if (body.method === "tools/call") {
@@ -152,13 +154,13 @@ async function mcp(request, env) {
   return json({ jsonrpc: "2.0", id: body.id, result });
 }
 function index(origin) {
-  return { schema_version: 1, name: "Congress Votes", description: "Public congressional floor vote observations with source links and freshness.", endpoints: { latest: `${origin}/v1/latest.json`, mcp: `${origin}/mcp`, mcp_server_card: `${origin}/mcp/server-card`, archive_index: "https://raw.githubusercontent.com/spacecowboyian/congress-votes-mcp/main/data/index.json" }, freshness: { active_window_seconds: 30, idle_window_seconds: 120 } };
+  return { schema_version: 1, name: "Congress Votes", description: "Public congressional floor vote observations with source links and freshness.", endpoints: { latest: `${origin}/v1/latest.json`, watch: `${origin}/watch`, mcp: `${origin}/mcp`, mcp_server_card: `${origin}/mcp/server-card`, archive_index: "https://raw.githubusercontent.com/spacecowboyian/congress-votes-mcp/main/data/index.json" }, freshness: { active_window_seconds: 30, idle_window_seconds: 120 } };
 }
 function card(origin) {
   return { "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json", name: "dev.congress-votes-mcp/congress-votes", title: "Congress Votes", description: "Current and historical congressional floor votes with source links and freshness.", version: "0.1.0", remotes: [{ type: "streamable-http", url: `${origin}/mcp`, supportedProtocolVersions: [PROTOCOL_VERSION] }], repository: { source: "github", url: "https://github.com/spacecowboyian/congress-votes-mcp" } };
 }
 function catalog(origin) {
-  return { specVersion: "0.9", host: { displayName: "Congress Votes" }, entries: [{ identifier: "urn:air:congress-votes-mcp.workers.dev:congress-votes:mcp", type: "application/mcp-server-card+json", displayName: "Congress Votes MCP", description: "Read-only congressional vote observations and final results.", version: "0.1.0", url: `${origin}/mcp/server-card`, representativeQueries: ["What is the latest observed House or Senate vote?", "How did this roll call change while it was open?", "Find final votes on H.R. 185."] }] };
+  return { specVersion: "0.9", host: { displayName: "Congress Votes" }, entries: [{ identifier: "urn:air:congress-votes-mcp.workers.dev:congress-votes:mcp", type: "application/mcp-server-card+json", displayName: "Congress Votes MCP", description: "Read-only congressional vote observations and final results. A live watch page is available at /watch.", version: "0.1.0", url: `${origin}/mcp/server-card`, representativeQueries: ["Watch the House vote as it happens.", "What is the latest observed House or Senate vote?", "How did this roll call change while it was open?", "Find final votes on H.R. 185."] }] };
 }
 export default {
   async fetch(request, env) {
@@ -170,6 +172,10 @@ export default {
         return json(publicSnapshot(await getSnapshot(env.DB)));
       }
       if (url.pathname === "/v1/index.json" && request.method === "GET") return json(index(url.origin));
+      if (url.pathname === "/watch") {
+        if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+        return new Response(watchHtml(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+      }
       if (url.pathname === "/mcp/server-card" && request.method === "GET") return json(card(url.origin), 200, { "Content-Type": "application/mcp-server-card+json" });
       if (["/.well-known/ai-catalog.json", "/.well-known/ard.json"].includes(url.pathname) && request.method === "GET") return json(catalog(url.origin), 200, { "Content-Type": "application/ai-catalog+json" });
       if (url.pathname === "/mcp") return mcp(request, env);
