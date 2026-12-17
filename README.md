@@ -2,6 +2,8 @@
 
 Public, read-only congressional vote data from the local Mac collector. The collector and publisher run independently of the website. A Cloudflare Worker stores the latest sanitized snapshot in D1 and serves JSON and MCP over HTTPS. Completed votes remain searchable in D1.
 
+Live endpoint: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/v1/latest.json>. MCP: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/mcp>.
+
 ## Endpoints
 
 - `GET /v1/latest.json`: current snapshot, source links, timestamps, and computed freshness (`Cache-Control: no-store`).
@@ -18,6 +20,8 @@ Requires Node 20+ and Python 3.9+. `npm ci`, then `npm run db:migrate:local`. Pu
 
 Run `python3 scripts/publisher.py --once --dry-run` to write and inspect the sanitized local snapshot. To publish to local Wrangler, set `ENDPOINT=http://127.0.0.1:8788` and `PUBLISH_TOKEN=test-token` as environment variables and run the publisher once. Public deployment requires HTTPS; HTTP is accepted only for loopback testing.
 
+`npm test` checks snapshot sanitization and meaningful-change detection. `npm run test:integration` replays idle → active → tally → source error → official against local Wrangler after applying the local migration. The replay refuses any non-local endpoint.
+
 ## Cloudflare deployment
 
 1. Authenticate with `npx wrangler login` and create the free D1 database: `npx wrangler d1 create congress-votes`.
@@ -31,6 +35,8 @@ Run `python3 scripts/publisher.py --once --dry-run` to write and inspect the san
    ```
 
 5. Run `python3 scripts/publisher.py --once`, check the public GET readback, then load the supplied launch agent from `ops/com.ian.congress-votes-publisher.plist` after replacing `IAN_HOME` with the absolute home path.
+
+The separate `scripts/archive.py` reads the collector's SQLite archive, exports only sanitized completed votes into `data/YYYY-MM-DD/`, and updates `data/index.json`. Run with `--push` to commit and push changed data files. Its launch agent runs hourly. It will not stage or commit unrelated work.
 
 Never commit the token, the local state, or raw caption captures. The publisher stores a local snapshot and append-only publication log at `~/.local/state/congress-votes-publisher/` before uploading. It checks the collector every 5 seconds and sends changed state immediately, with a heartbeat every 10 seconds while a vote is active or 60 seconds while idle.
 

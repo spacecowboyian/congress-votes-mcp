@@ -87,7 +87,7 @@ def build_snapshot(state: dict) -> dict:
 
 def semantic_digest(snapshot: dict) -> str:
     semantic = {**snapshot, "source_status": {
-        name: {key: value for key, value in info.items() if key != "checked"}
+        name: {"status": info.get("status")}
         for name, info in snapshot["source_status"].items()
     }}
     semantic.pop("last_checked_at")

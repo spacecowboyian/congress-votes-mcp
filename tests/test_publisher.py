@@ -29,6 +29,8 @@ class PublisherTests(unittest.TestCase):
         later["sources"]["Senate webcast"]["checked"] = "2026-12-17T21:00:02Z"
         two = build_snapshot(later)
         self.assertEqual(semantic_digest(one), semantic_digest(two))
+        later["sources"]["Senate webcast"]["detail"] = "segment 2"
+        self.assertEqual(semantic_digest(one), semantic_digest(build_snapshot(later)))
         later["sources"]["Senate webcast"]["status"] = "error"
         self.assertNotEqual(semantic_digest(one), semantic_digest(build_snapshot(later)))
 
