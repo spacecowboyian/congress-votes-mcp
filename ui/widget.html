@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Congress Votes live watch</title>
+  <style>
+    :root { font: 14px/1.45 system-ui, sans-serif; color-scheme: light dark; --ink: light-dark(#172235,#eef3fa); --muted: light-dark(#52647a,#aab9c9); --line: light-dark(#dbe4ee,#344454); --yea: light-dark(#1871c2,#69b8fa); --nay: light-dark(#bf5b32,#f49b76); }
+    * { box-sizing: border-box; } body { margin: 0; padding: 16px; color: var(--ink); }
+    .top, .totals, .meta { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
+    .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; font-weight: 700; color: var(--muted); }
+    h1 { font-size: 1.25rem; line-height: 1.2; margin: 6px 0 4px; }
+    .sub, .meta, .note, .events { color: var(--muted); font-size: .84rem; }
+    .badge { font-size: .73rem; font-weight: 700; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+    .totals { justify-content: flex-start; gap: clamp(22px,8vw,58px); margin: 18px 0 12px; }
+    .value { font-size: clamp(2rem,10vw,3.4rem); font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
+    .yea { color: var(--yea); } .nay { color: var(--nay); }
+    .meter { height: 12px; background: var(--line); border-radius: 999px; position: relative; margin: 10px 0; }
+    .fill { height: 100%; background: var(--yea); border-radius: inherit; width: 0; }
+    .marker { position: absolute; top: -4px; height: 20px; width: 2px; background: var(--ink); display: none; }
+    .note { margin: 8px 0 12px; } .meta { flex-wrap: wrap; } a { color: inherit; }
+    .events { border-top: 1px solid var(--line); margin: 14px 0 0; padding: 10px 0 0 20px; }
+    .events li { margin: 5px 0; } .events time { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="top"><div class="eyebrow">Congress Votes · live watch</div><div class="badge" id="status">Connecting</div></div>
+  <h1 id="title">Looking for a vote…</h1><div class="sub" id="subtitle"></div>
+  <div class="totals" aria-label="Vote tally"><div><div class="value yea" id="yeas">—</div>Yea</div><div><div class="value nay" id="nays">—</div>Nay</div><div><div class="value" id="present">—</div>Present</div></div>
+  <div id="threshold" class="sub"></div><div class="meter" role="img" id="meter" aria-label="Vote support"><div class="fill" id="fill"></div><div class="marker" id="marker"></div></div>
+  <div class="note" id="note">Waiting for vote data.</div>
+  <div class="meta"><span id="time"></span><span id="freshness"></span><span id="source"></span></div>
+  <ol class="events" id="events"></ol>
+  <script>__WIDGET_JS__</script>
+</body>
+</html>
