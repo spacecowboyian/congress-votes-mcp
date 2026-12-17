@@ -1,5 +1,7 @@
 # Congress Votes MCP
 
+For a self-contained collector, local JSON feed, and local MCP Apps widget, see the [local edition guide](LOCAL.md). It runs on the reader's own computer and does not need the Cloudflare publisher.
+
 Public, read-only congressional vote data from the local Mac collector. The collector and publisher run independently of the website. A Cloudflare Worker stores the latest sanitized snapshot in D1 and serves JSON and MCP over HTTPS. Completed votes remain searchable in D1.
 
 Live endpoint: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/v1/latest.json>. MCP: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/mcp>.

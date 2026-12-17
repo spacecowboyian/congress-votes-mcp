@@ -1,0 +1,10 @@
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg tesseract-ocr ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY pyproject.toml ./
+COPY congress_votes_local ./congress_votes_local
+RUN pip install --no-cache-dir .
+ENV CONGRESS_VOTES_DATA_DIR=/data CONGRESS_VOTES_PORT=8767
+EXPOSE 8767
+CMD ["congress-votes-local", "serve", "--bind", "0.0.0.0"]

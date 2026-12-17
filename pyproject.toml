@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "congress-votes-local"
+version = "0.1.0"
+description = "Local congressional vote collector, JSON feed, and MCP App"
+requires-python = ">=3.10"
+dependencies = ["tzdata; sys_platform == 'win32'"]
+
+[project.scripts]
+congress-votes-local = "congress_votes_local.cli:main"
+
+[tool.setuptools]
+packages = ["congress_votes_local"]
+
+[tool.setuptools.package-data]
+congress_votes_local = ["*.html", "*.css", "*.js"]

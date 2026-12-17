@@ -68,16 +68,21 @@ app.ontoolinput = ({ arguments: input }) => {
   voteKey = typeof input?.vote_key === "string" ? input.vote_key : null;
 };
 app.ontoolresult = result => render(result.structuredContent);
-app.connect().catch(() => { element("status").textContent = "Connection unavailable"; });
 
 async function poll() {
   if (polling) return;
   polling = true;
   clearTimeout(timer);
   try {
-    const response = await fetch(API, { cache: "no-store" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    render(await response.json());
+    if (__LOCAL_MODE__) {
+      const result = await app.callServerTool({ name: "poll_vote", arguments: { ...(chamber ? { chamber } : {}), ...(voteKey ? { vote_key: voteKey } : {}) } });
+      if (!result.structuredContent) throw new Error("Missing local vote data");
+      render(result.structuredContent);
+    } else {
+      const response = await fetch(API, { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      render(await response.json());
+    }
   } catch {
     element("freshness").textContent = "Connection unavailable";
   } finally {
@@ -85,5 +90,5 @@ async function poll() {
     timer = setTimeout(poll, active && document.visibilityState !== "hidden" ? 5000 : 30000);
   }
 }
-poll();
+app.connect().then(poll).catch(() => { element("status").textContent = "Connection unavailable"; });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(); });
