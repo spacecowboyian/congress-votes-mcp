@@ -12,7 +12,8 @@ import time
 import urllib.error
 import urllib.request
 
-STATE = Path.home() / "congress-vote-live/data/live_state.json"
+DATA = Path(os.environ.get("CONGRESS_VOTES_DATA_DIR", Path.home() / "congress-vote-live/data")).expanduser()
+STATE = DATA / "live_state.json"
 OUT = Path.home() / ".local/state/congress-votes-publisher"
 CONFIG = Path.home() / ".config/congress-votes-mcp/publisher.env"
 VOTE_FIELDS = {"key", "chamber", "measure", "description", "question", "status", "yeas", "nays", "present", "absent", "result", "source", "final_source", "tally_source", "tally_label", "started_at", "final_at", "updated_at", "created", "duration_seconds", "time_basis", "roll_number", "members", "parties"}

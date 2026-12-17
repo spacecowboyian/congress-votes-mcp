@@ -61,3 +61,5 @@ Use `congress-votes-local serve --no-collect` and open the local dashboard. Run 
 ## Data and limitations
 
 The local data remains on your computer. SQLite retains caption segments and observed vote events for later analysis; `/v1/latest.json` is a current snapshot, and `/v1/events.ndjson` is the current event window, not a full archive export. For complete history, query `archive.sqlite` or call `get_vote_timeline` for a known vote key. The feed may be delayed by upstream captions, webcast video, OCR, or official posting. Member-level House votes become available when the Clerk publishes them. This edition requires a computer that stays on during votes; it does not run itself when the computer is asleep.
+
+The optional `scripts/publisher.py` can publish this local collector's sanitized snapshot to an existing Cloudflare Worker. Set `CONGRESS_VOTES_DATA_DIR` to the local storage directory for its process, and keep its `PUBLISH_TOKEN` in a mode-0600 `~/.config/congress-votes-mcp/publisher.env` file outside the repository. The publisher is separate from the dashboard and MCP server.
