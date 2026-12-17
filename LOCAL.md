@@ -1,0 +1,63 @@
+# Congress Votes local edition
+
+This edition runs the collector and data server on your computer. It saves vote observations in `~/.local/share/congress-votes/`, serves a local dashboard and JSON feed, and provides the `watch_vote` MCP App for compatible clients. It does not upload data or post to X. The public Cloudflare service is separate.
+
+## Install
+
+You need Python 3.10 or newer and, for Senate webcast tally OCR, `ffmpeg` and `tesseract`. On a Mac with Homebrew:
+
+```sh
+brew install python ffmpeg tesseract
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+```
+
+Run those commands from a checkout of this repository. On Linux, install Python, ffmpeg, and tesseract with your distribution's package manager, then create a virtual environment and install the same way. On Windows, install Python and the two command-line programs, make sure they are on `PATH`, and use the Windows virtual environment's `python -m pip install .`. The official House and Senate roll calls and Senate captions still work when OCR tools are missing, but webcast board tallies will not.
+
+The container image includes all three programs:
+
+```sh
+docker build -f Dockerfile.local -t congress-votes-local .
+docker run --rm -p 127.0.0.1:8767:8767 -v congress-votes-data:/data congress-votes-local
+```
+
+Bind the Docker port to `127.0.0.1` as shown to keep the feed on the host computer. Persist `/data` so restarting the container retains the archive.
+
+## Run
+
+Start the collector and local server in one terminal:
+
+```sh
+.venv/bin/congress-votes-local serve
+```
+
+Open <http://127.0.0.1:8767/> for today's dashboard. The feed is <http://127.0.0.1:8767/v1/latest.json>; timestamped events are at <http://127.0.0.1:8767/v1/events.ndjson>. The SQLite archive is `~/.local/share/congress-votes/archive.sqlite`. These are read-only HTTP endpoints; scripts can use them for graphics or analysis. `CONGRESS_VOTES_DATA_DIR` changes the storage directory. `--port` changes the port. `serve --no-collect` displays saved data without requesting source updates.
+
+The dashboard refreshes every 2.2 seconds. The widget refreshes every five seconds. The collector checks the Senate webcast about every 12 seconds, House roll calls about every 20 seconds, and Senate roll calls about every 30 seconds while their chambers are in session. A schedule gate checks each chamber at most once every five minutes and pauses its collection when it has a reliable adjournment signal. On schedule errors or ambiguous source pages, collection continues so it does not silently miss a vote. Caption and webcast observations are preliminary until an official roll call arrives; always inspect `source`, `source_status`, and `freshness` before publication.
+
+## Connect an MCP client
+
+Keep `serve` running. A desktop MCP client that supports local stdio servers can start this program as a separate process:
+
+```json
+{
+  "mcpServers": {
+    "congress-votes-local": {
+      "command": "/absolute/path/to/congress-votes-mcp/.venv/bin/congress-votes-local",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+The MCP server reads the local feed and offers `watch_vote`, `get_live_vote`, `get_vote_timeline`, and `search_past_votes`. If the client implements MCP Apps, `watch_vote` displays the vote widget and refreshes it through the local `poll_vote` tool. Plain MCP clients receive the same vote as text. The HTML resource is `ui://congress-votes/local-watch-v1.html`. The server also supports Streamable HTTP at `http://127.0.0.1:8767/mcp` for clients that accept loopback MCP endpoints; stdio is the portable local option. A remote ChatGPT session cannot access your computer's loopback address without a local connection or tunnel, and discovery of this repository does not install software automatically.
+
+The HTTP feed and stdio MCP process share the saved collector state. The widget never needs access to `localhost` from inside its iframe; it asks the MCP server for updates. A client must support MCP Apps to mount the inline UI.
+
+## Verify without collecting
+
+Use `congress-votes-local serve --no-collect` and open the local dashboard. Run `npm ci`, `npm run build:widget`, and `npm test` to check feed and MCP behavior with an offline fixture. The tests do not poll Congress. Stop either local process with Ctrl-C. No background service is installed by the package.
+
+## Data and limitations
+
+The local data remains on your computer. SQLite retains caption segments and observed vote events for later analysis; `/v1/latest.json` is a current snapshot, and `/v1/events.ndjson` is the current event window, not a full archive export. For complete history, query `archive.sqlite` or call `get_vote_timeline` for a known vote key. The feed may be delayed by upstream captions, webcast video, OCR, or official posting. Member-level House votes become available when the Clerk publishes them. This edition requires a computer that stays on during votes; it does not run itself when the computer is asleep.

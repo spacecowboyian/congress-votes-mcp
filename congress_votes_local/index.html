@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a20">
+  <title>Congress Vote Live</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">CV<span class="brand-dot">.</span></span><span class="brand-name">Congress<br>Vote Live</span></div>
+      <div class="topbar-right"><span id="modeBadge" class="mode-badge">CONNECTING</span><span id="clock" class="clock"></span></div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow"><span class="eyebrow-line"></span> FLOOR VOTE MONITOR</div>
+      <div class="hero-row"><h1>Every vote has<br><em>a record.</em></h1><p>Follow House and Senate floor votes from public sources. Senate caption votes appear during a roll call; official records replace the live count when published.</p></div>
+      <div class="hero-actions"><button id="liveButton" class="button button-primary">● Live feed</button><button id="sortButton" class="button button-outline sort-button" type="button" aria-label="Sort measures, vote activity and roll calls: newest first. Activate to show oldest first." title="Newest first. Click to show oldest first."><svg id="sortChevron" class="sort-chevron" aria-hidden="true" viewBox="0 0 18 18" width="16" height="16"><path d="m4 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sort</span></button><span id="refreshText" class="refresh-text">Checking sources…</span></div>
+    </section>
+
+    <section class="status-strip" aria-label="Source status">
+      <div class="status-heading">SOURCE STATUS <span class="line"></span></div>
+      <div id="sourceStatus" class="source-list"><span class="source-placeholder">Connecting to official feeds…</span></div>
+    </section>
+
+    <main class="dashboard">
+      <section class="feed-panel">
+        <div class="panel-head"><div><div class="section-kicker">01 / THE STREAM</div><h2>Vote activity</h2></div><div class="filter-row" role="group" aria-label="Chamber filter"><button class="filter active" data-filter="all">All</button><button class="filter" data-filter="Senate">Senate</button><button class="filter" data-filter="House">House</button></div></div>
+        <div id="modeNote" class="mode-note"></div>
+        <div id="events" class="event-list"><div class="empty-state">Waiting for floor vote activity.</div></div>
+      </section>
+
+      <aside class="side-panel">
+        <section class="measure-panel" aria-labelledby="measureHeading">
+          <div class="panel-head"><div><div class="section-kicker">02 / THE OUTCOME</div><h2 id="measureHeading">Measures decided today</h2></div></div>
+          <div id="measureCards" class="measure-cards"><div class="empty-state">Waiting for today's final votes.</div></div>
+          <p class="measure-note">Based on today's final floor actions. “Both” means each chamber passed it today; this is not a law-status indicator.</p>
+        </section>
+        <div class="panel-head"><div><div class="section-kicker">03 / THE RECORD</div><h2>Roll calls</h2></div></div>
+        <div id="voteCards" class="vote-cards"><div class="empty-state">No votes loaded yet.</div></div>
+        <div class="info-card"><div class="info-icon">i</div><div><strong>How the timing works</strong><p>Senate named votes come from live captions; the running count comes from the webcast board. House member positions appear when the Clerk publishes the roll call. Either chamber can correct votes before final announcement.</p></div></div>
+      </aside>
+    </main>
+
+    <footer class="footer"><span>LOCAL ONLY · 127.0.0.1</span><span>PUBLIC SOURCES · NO X POSTING</span></footer>
+  </div>
+
+  <dialog id="voteDialog" class="vote-dialog"><div class="dialog-inner"><div class="dialog-head"><div><div id="dialogChamber" class="section-kicker"></div><h2 id="dialogTitle"></h2><p id="dialogDescription"></p><p id="dialogWhen" class="dialog-when"></p></div><button id="dialogClose" class="dialog-close" aria-label="Close">×</button></div><div id="dialogStats" class="dialog-stats"></div><div id="dialogParties" class="dialog-parties"></div><div class="member-head"><h3>Member positions</h3><input id="memberSearch" placeholder="Search member or state" aria-label="Search members"></div><div id="memberTable" class="member-table"></div><a id="dialogSource" class="source-link" target="_blank" rel="noopener noreferrer">View source ↗</a></div></dialog>
+  <script src="/app.js"></script>
+</body>
+</html>

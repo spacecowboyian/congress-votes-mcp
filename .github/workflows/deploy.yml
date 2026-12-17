@@ -24,7 +24,7 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: npm run build:widget && git diff --exit-code src/generated-widget.js
+      - run: npm run build:widget && git diff --exit-code src/generated-widget.js congress_votes_local/widget.html
       - run: npm test
 
   deploy:

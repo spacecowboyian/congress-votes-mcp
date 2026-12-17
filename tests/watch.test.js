@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { Script } from "node:vm";
 import { ruleForVote, requiredYeas, watchHtml } from "../src/watch.js";
 import worker from "../src/worker.js";
@@ -64,4 +65,13 @@ test("MCP watch tool exposes an inline app resource and a text fallback", async 
   const preflight = await worker.fetch(new Request("https://example.test/mcp", { method: "OPTIONS", headers: { Origin: "http://localhost:8080", "Access-Control-Request-Method": "POST" } }), { ...env, ALLOWED_ORIGINS: "http://localhost:8080" });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get("access-control-allow-origin"), "http://localhost:8080");
+});
+
+test("local widget calls its MCP server instead of the public data endpoint", async () => {
+  const html = await readFile(new URL("../congress_votes_local/widget.html", import.meta.url), "utf8");
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1);
+  assert.doesNotThrow(() => new Script(scripts[0][1]));
+  assert.match(scripts[0][1], /poll_vote/);
+  assert.doesNotMatch(scripts[0][1], /congress-votes-mcp\.workers\.dev/);
 });
