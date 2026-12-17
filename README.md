@@ -4,10 +4,13 @@ Public, read-only congressional vote data from the local Mac collector. The coll
 
 Live endpoint: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/v1/latest.json>. MCP: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/mcp>.
 
+Watch page: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/watch> (or `?chamber=House` / `?chamber=Senate`). It catches up through actual recorded tally observations on load and then refreshes the current snapshot every five seconds. It has no playback controls and never fabricates a vote sequence. When the motion's rule is recognized, it marks the required support share and computes the needed yeas from the votes cast so far. The live number can change; final results come from the official roll call. Agent guidance is in [AGENTS.md](AGENTS.md).
+
 ## Endpoints
 
 - `GET /v1/latest.json`: current snapshot, source links, timestamps, and computed freshness (`Cache-Control: no-store`).
 - `GET /v1/index.json`: endpoint directory.
+- `GET /watch`: live vote watch page.
 - `POST /mcp`: stateless MCP Streamable HTTP, protocol `2025-11-25`, with `get_live_vote`, `get_vote_timeline`, and `search_past_votes`.
 - `GET /mcp/server-card` and `GET /.well-known/ai-catalog.json`: machine discovery.
 - `PUT /v1/latest.json`: authenticated publisher only. Older or duplicate snapshots are rejected.
