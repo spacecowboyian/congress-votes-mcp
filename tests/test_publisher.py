@@ -1,0 +1,37 @@
+import copy
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from publisher import build_snapshot, semantic_digest  # noqa: E402
+
+
+class PublisherTests(unittest.TestCase):
+    def setUp(self):
+        self.state = {
+            "votes": [{"key": "senate-119-2-316", "chamber": "Senate", "measure": "H.R. 185", "status": "live", "source": "https://senate.gov/vote", "private_note": "secret"}],
+            "events": [{"id": "e1", "vote_key": "senate-119-2-316", "kind": "tally", "occurred_at": "2026-12-17T21:00:00Z", "source": "http://localhost/caption", "text": "Ayes 67"}],
+            "decisions": [],
+            "sources": {"Senate webcast": {"status": "connected", "detail": "segment 1", "checked": "2026-12-17T21:00:01Z"}},
+        }
+
+    def test_public_snapshot_drops_private_fields_and_urls(self):
+        snapshot = build_snapshot(self.state)
+        self.assertNotIn("private_note", snapshot["votes"][0])
+        self.assertIsNone(snapshot["events"][0]["source"])
+        self.assertEqual(snapshot["active_votes"], ["senate-119-2-316"])
+        self.assertEqual(snapshot["observed_at"], "2026-12-17T21:00:00Z")
+
+    def test_check_timestamp_does_not_create_new_event(self):
+        one = build_snapshot(self.state)
+        later = copy.deepcopy(self.state)
+        later["sources"]["Senate webcast"]["checked"] = "2026-12-17T21:00:02Z"
+        two = build_snapshot(later)
+        self.assertEqual(semantic_digest(one), semantic_digest(two))
+        later["sources"]["Senate webcast"]["status"] = "error"
+        self.assertNotEqual(semantic_digest(one), semantic_digest(build_snapshot(later)))
+
+
+if __name__ == "__main__":
+    unittest.main()

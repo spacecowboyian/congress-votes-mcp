@@ -85,6 +85,16 @@ def build_snapshot(state: dict) -> dict:
             "votes": votes, "events": events, "decisions": decisions}
 
 
+def semantic_digest(snapshot: dict) -> str:
+    semantic = {**snapshot, "source_status": {
+        name: {key: value for key, value in info.items() if key != "checked"}
+        for name, info in snapshot["source_status"].items()
+    }}
+    semantic.pop("last_checked_at")
+    data = json.dumps(semantic, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(data).hexdigest()
+
+
 def config() -> dict:
     values = {}
     try:
@@ -137,13 +147,7 @@ def run(once=False, dry_run=False):
         try:
             state = json.loads(STATE.read_text())
             snapshot = build_snapshot(state)
-            semantic = {**snapshot, "source_status": {
-                name: {key: value for key, value in info.items() if key != "checked"}
-                for name, info in snapshot["source_status"].items()
-            }}
-            semantic.pop("last_checked_at")
-            meaningful = json.dumps(semantic, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-            digest = hashlib.sha256(meaningful).hexdigest()
+            digest = semantic_digest(snapshot)
             active = bool(snapshot["active_votes"])
             interval = 10 if active else 60
             due = digest != previous_hash or time.monotonic() - last_success >= interval
@@ -153,7 +157,7 @@ def run(once=False, dry_run=False):
                 save_local(snapshot, digest, previous_hash)
                 previous_hash = digest
                 if dry_run:
-                    print(json.dumps({"snapshot_id": digest, "bytes": len(meaningful), "votes": len(snapshot["votes"]), "events": len(snapshot["events"]), "active": active}))
+                    print(json.dumps({"snapshot_id": digest, "bytes": len(json.dumps(snapshot).encode()), "votes": len(snapshot["votes"]), "events": len(snapshot["events"]), "active": active}))
                 else:
                     result = upload(snapshot, config())
                     last_success = time.monotonic()

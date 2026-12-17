@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "congress-votes",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "19cbb079-1526-4f12-b8b7-b78c9342ddfd",
       "migrations_dir": "migrations"
     }
   ]
