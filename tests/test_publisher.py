@@ -33,8 +33,8 @@ class PublisherTests(unittest.TestCase):
         idle["active_votes"] = []
         idle["status"] = "idle"
         idle_digest = semantic_digest(idle)
-        self.assertFalse(should_publish(idle, idle_digest, idle_digest, 0, True))
-        self.assertFalse(should_publish(idle, idle_digest, idle_digest, 0, False))
+        self.assertFalse(should_publish(idle, idle_digest, idle_digest, time.monotonic(), True))
+        self.assertFalse(should_publish(idle, idle_digest, idle_digest, time.monotonic(), False))
         self.assertTrue(should_publish(idle, idle_digest, digest, 0, False))
         self.assertTrue(should_publish(live, digest, digest, time.monotonic() - 11, True))
         self.assertFalse(should_publish(live, digest, digest, time.monotonic() - 11, False))
