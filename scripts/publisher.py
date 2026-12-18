@@ -12,12 +12,15 @@ import time
 import urllib.error
 import urllib.request
 
+from congress_votes_local.session_gate import SessionGate
+
 DATA = Path(os.environ.get("CONGRESS_VOTES_DATA_DIR", Path.home() / "congress-vote-live/data")).expanduser()
 STATE = DATA / "live_state.json"
 OUT = Path.home() / ".local/state/congress-votes-publisher"
 CONFIG = Path.home() / ".config/congress-votes-mcp/publisher.env"
 VOTE_FIELDS = {"key", "chamber", "measure", "description", "question", "status", "yeas", "nays", "present", "absent", "result", "source", "final_source", "tally_source", "tally_label", "started_at", "final_at", "updated_at", "created", "duration_seconds", "time_basis", "roll_number", "members", "parties"}
 EVENT_FIELDS = {"id", "vote_key", "chamber", "kind", "text", "time", "occurred_at", "time_kind", "source", "label", "yeas", "nays", "member", "party", "state", "choice"}
+session_gate = SessionGate(lambda url: urllib.request.urlopen(url, timeout=12).read())
 DECISION_FIELDS = {"key", "chamber", "measure", "description", "outcome", "method", "at", "source"}
 
 
@@ -141,6 +144,16 @@ def upload(snapshot: dict, settings: dict):
         return json.load(response)
 
 
+def should_publish(snapshot: dict, digest: str, previous_hash: str | None,
+                   last_success: float, gate_open: bool) -> bool:
+    # Sync once after startup and whenever the vote record changes, including
+    # official results or corrections published after a chamber adjourns.
+    if previous_hash is None or digest != previous_hash:
+        return True
+    active = bool(snapshot["active_votes"])
+    return active and gate_open and time.monotonic() - last_success >= 10
+
+
 def run(once=False, dry_run=False):
     previous_hash = None
     last_success = 0.0
@@ -150,19 +163,19 @@ def run(once=False, dry_run=False):
             snapshot = build_snapshot(state)
             digest = semantic_digest(snapshot)
             active = bool(snapshot["active_votes"])
-            interval = 10 if active else 60
-            due = digest != previous_hash or time.monotonic() - last_success >= interval
-            if due or once:
+            gate_open = session_gate.is_open("House") or session_gate.is_open("Senate")
+            due = should_publish(snapshot, digest, previous_hash, last_success, gate_open)
+            if due or (once and dry_run):
                 snapshot["snapshot_id"] = digest
                 snapshot["published_at"] = utc_now()
                 save_local(snapshot, digest, previous_hash)
-                previous_hash = digest
                 if dry_run:
                     print(json.dumps({"snapshot_id": digest, "bytes": len(json.dumps(snapshot).encode()), "votes": len(snapshot["votes"]), "events": len(snapshot["events"]), "active": active}))
                 else:
                     result = upload(snapshot, config())
                     last_success = time.monotonic()
                     print(f"Published {snapshot['published_at']} · {len(snapshot['votes'])} votes · {len(snapshot['events'])} events · {result['archived_votes_changed']} history changes", flush=True)
+                previous_hash = digest
         except (OSError, ValueError, RuntimeError, urllib.error.URLError) as exc:
             print(f"{utc_now()} publisher retrying: {exc}", flush=True)
             if once:

@@ -22,7 +22,7 @@ Watch page: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/watch> (o
 
 Caption observations may be preliminary. Official roll calls are retained as final records. Clients should inspect `freshness`, `source_status`, and each record's `source`.
 
-The daily query uses `final_at` for completed votes and `started_at` for live votes, converted to America/New_York. It does not use ingestion time. New final records have an indexed `vote_date` in D1; older records without that column are scanned in pages so they remain visible. Historical coverage began with this collector and is not guaranteed complete. A past day without records is marked unknown rather than asserting that Congress held no votes. Missing source checks or vote dates mark today's result incomplete.
+The daily query uses `final_at` for completed votes and `started_at` for live votes, converted to America/New_York. It does not use ingestion time. New final records have an indexed `vote_date` in D1; older records without that column are scanned in pages so they remain visible. Historical coverage began with this collector and is not guaranteed complete. A past day without records is marked unknown rather than asserting that Congress held no votes. Missing source checks or vote dates mark today's result incomplete. A stale feed with only final votes keeps those records available and separately reports delayed updates; a stale live vote or empty current day remains incomplete.
 
 ## Local development
 
@@ -55,7 +55,7 @@ Pushes to `main` run tests, apply D1 migrations, deploy the Worker, and smoke te
 
 The separate `scripts/archive.py` reads the collector's SQLite archive, exports only sanitized completed votes into `data/YYYY-MM-DD/`, and updates `data/index.json`. Run with `--push` to commit and push changed data files. Its launch agent runs hourly. It will not stage or commit unrelated work.
 
-Never commit the token, the local state, or raw caption captures. The publisher stores a local snapshot and append-only publication log at `~/.local/state/congress-votes-publisher/` before uploading. It checks the collector every 5 seconds and sends changed state immediately, with a heartbeat every 10 seconds while a vote is active or 60 seconds while idle.
+Never commit the token, the local state, or raw caption captures. The publisher stores a local snapshot and append-only publication log at `~/.local/state/congress-votes-publisher/` before uploading. It checks the collector every 5 seconds and sends changed state immediately, including final corrections after adjournment. Active votes get a heartbeat every 10 seconds while a chamber is in session. Idle periods do not get heartbeats, so the last public source check may age after adjournment.
 
 ## Rollback
 

@@ -80,7 +80,7 @@ function freshness(snapshot) {
   const active = snapshot.active_votes.length > 0;
   const window = active ? snapshot.freshness_window_seconds || 30 : 120;
   const age = Math.max(0, Math.round((Date.now() - dateMs(snapshot.last_checked_at)) / 1000));
-  const failed = Object.entries(snapshot.source_status || {}).filter(([, info]) => info.status !== "connected").map(([name]) => name);
+  const failed = Object.entries(snapshot.source_status || {}).filter(([, info]) => !["connected", "paused"].includes(info.status)).map(([name]) => name);
   return { status: age > window || failed.length ? "stale" : "current", age_seconds: age, window_seconds: window, failed_sources: failed };
 }
 function publicSnapshot(snapshot) {
@@ -178,15 +178,18 @@ async function watchVotes(db, snapshot, args) {
   records.sort((a, b) => (a.chamber === b.chamber ? (Number(b.roll_number || 0) - Number(a.roll_number || 0)) : a.chamber === "House" ? -1 : 1));
   const sources = Object.fromEntries(Object.entries(snapshot?.source_status || {}).filter(([name]) => !args.chamber || name.startsWith(args.chamber)));
   const fresh = freshness(snapshot);
-  const failed = Object.entries(sources).filter(([, info]) => info.status !== "connected").map(([name]) => name);
+  const failed = Object.entries(sources).filter(([, info]) => !["connected", "paused"].includes(info.status)).map(([name]) => name);
   const expected = args.chamber === "House" ? ["House Clerk"] : args.chamber === "Senate" ? ["Senate roll calls", "Senate webcast"] : ["House Clerk", "Senate roll calls", "Senate webcast"];
   const missingSources = expected.filter(name => !sources[name]);
-  const incomplete = !snapshot || (today && (fresh.status !== "current" || failed.length > 0 || missingSources.length > 0)) || missingDates > 0;
+  const updatesDelayed = today && fresh.status !== "current";
+  const incomplete = !snapshot || missingDates > 0 || (today && (failed.length > 0 || missingSources.length > 0 ||
+    (updatesDelayed && (!records.length || records.some(v => v.status === "live")))));
   const status = !snapshot && !records.length ? "unavailable" : incomplete ? "incomplete" : records.some(v => v.status === "live") ? "active" : records.length ? "available" : today ? "no_votes" : "unknown";
   return { schema_version: 1, date: day, chamber: args.chamber || null, status, votes: records,
     vote_count: records.length, missing_vote_dates: missingDates, freshness: fresh,
     source_status: sources, missing_sources: missingSources, published_at: snapshot?.published_at || null,
-    coverage: status === "unknown" ? "No archived votes found; historical coverage is not guaranteed" : incomplete ? "Some sources or vote dates are unavailable" : !today ? "Historical archive coverage is unverified" : "Observed votes",
+    updates_delayed: updatesDelayed,
+    coverage: status === "unknown" ? "No archived votes found; historical coverage is not guaranteed" : incomplete ? "Some sources or vote dates are unavailable" : !today ? "Historical archive coverage is unverified" : updatesDelayed ? "Observed final votes; live updates delayed" : "Observed votes",
     complete_page: true };
 }
 function rpcError(id, code, message) { return json({ jsonrpc: "2.0", id, error: { code, message } }); }

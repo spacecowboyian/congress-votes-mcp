@@ -1,10 +1,11 @@
 import copy
 import sys
+import time
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from publisher import build_snapshot, semantic_digest  # noqa: E402
+from publisher import build_snapshot, semantic_digest, should_publish  # noqa: E402
 
 
 class PublisherTests(unittest.TestCase):
@@ -22,6 +23,21 @@ class PublisherTests(unittest.TestCase):
         self.assertIsNone(snapshot["events"][0]["source"])
         self.assertEqual(snapshot["active_votes"], ["senate-119-2-316"])
         self.assertEqual(snapshot["observed_at"], "2026-12-17T21:00:00Z")
+
+    def test_publication_keeps_final_corrections_after_adjournment(self):
+        live = build_snapshot(self.state)
+        digest = semantic_digest(live)
+        self.assertTrue(should_publish(live, digest, None, 0, False))
+        self.assertTrue(should_publish(live, digest, None, 0, True))
+        idle = copy.deepcopy(live)
+        idle["active_votes"] = []
+        idle["status"] = "idle"
+        idle_digest = semantic_digest(idle)
+        self.assertFalse(should_publish(idle, idle_digest, idle_digest, 0, True))
+        self.assertFalse(should_publish(idle, idle_digest, idle_digest, 0, False))
+        self.assertTrue(should_publish(idle, idle_digest, digest, 0, False))
+        self.assertTrue(should_publish(live, digest, digest, time.monotonic() - 11, True))
+        self.assertFalse(should_publish(live, digest, digest, time.monotonic() - 11, False))
 
     def test_check_timestamp_does_not_create_new_event(self):
         one = build_snapshot(self.state)

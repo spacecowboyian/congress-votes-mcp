@@ -140,6 +140,24 @@ test("watch_votes distinguishes no votes, incomplete sources, unavailable storag
   assert.equal((await call(mockEnv(daySnapshot([one])), today)).structuredContent.vote_count, 1);
 });
 
+test("stale monitoring does not label observed final votes as missing data", async () => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const finalVote = vote("house-final", "House", `${today}T10:00:00-05:00`);
+  const stale = daySnapshot([finalVote]);
+  stale.last_checked_at = new Date(Date.now() - 3600_000).toISOString();
+  const result = (await rpc(mockEnv(stale), "tools/call", { name: "watch_votes", arguments: { date: today } })).structuredContent;
+  assert.equal(result.status, "available");
+  assert.equal(result.updates_delayed, true);
+  const dom = new JSDOM(await readFile(new URL("../ui/daily.html", import.meta.url), "utf8"));
+  renderDaily(dom.window.document, result, today, "", new Set());
+  assert.match(dom.window.document.getElementById("health").textContent, /1 vote · Updates delayed · Last source check 1h/);
+  assert.doesNotMatch(dom.window.document.getElementById("health").textContent, /Data incomplete/);
+  dom.window.close();
+  assert.equal((await rpc(mockEnv({ ...stale, votes: [] }), "tools/call", { name: "watch_votes", arguments: { date: today } })).structuredContent.status, "incomplete");
+  const live = vote("house-live", "House", `${today}T10:00:00-05:00`, "live");
+  assert.equal((await rpc(mockEnv({ ...stale, votes: [live], active_votes: [live.key] }), "tools/call", { name: "watch_votes", arguments: { date: today } })).structuredContent.status, "incomplete");
+});
+
 test("watch_votes pages history and selects Eastern vote dates, not ingestion dates", async () => {
   const history = [];
   for (let i = 1; i <= 205; i++) history.push({ vote_date: "2026-12-17", vote: vote(`house-${i}`, "House", "2026-12-17T10:00:00-05:00", "final", i) });
