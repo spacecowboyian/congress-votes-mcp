@@ -150,8 +150,10 @@ def should_publish(snapshot: dict, digest: str, previous_hash: str | None,
     # official results or corrections published after a chamber adjourns.
     if previous_hash is None or digest != previous_hash:
         return True
-    active = bool(snapshot["active_votes"])
-    return active and gate_open and time.monotonic() - last_success >= 10
+    if not gate_open:
+        return False
+    interval = 10 if snapshot["active_votes"] else 60
+    return time.monotonic() - last_success >= interval
 
 
 def run(once=False, dry_run=False):
@@ -161,9 +163,10 @@ def run(once=False, dry_run=False):
         try:
             state = json.loads(STATE.read_text())
             snapshot = build_snapshot(state)
+            gate_open = session_gate.is_open("House") or session_gate.is_open("Senate")
+            snapshot["monitoring_status"] = "open" if gate_open else "paused"
             digest = semantic_digest(snapshot)
             active = bool(snapshot["active_votes"])
-            gate_open = session_gate.is_open("House") or session_gate.is_open("Senate")
             due = should_publish(snapshot, digest, previous_hash, last_success, gate_open)
             if due or (once and dry_run):
                 snapshot["snapshot_id"] = digest

@@ -81,7 +81,8 @@ function freshness(snapshot) {
   const window = active ? snapshot.freshness_window_seconds || 30 : 120;
   const age = Math.max(0, Math.round((Date.now() - dateMs(snapshot.last_checked_at)) / 1000));
   const failed = Object.entries(snapshot.source_status || {}).filter(([, info]) => !["connected", "paused"].includes(info.status)).map(([name]) => name);
-  return { status: age > window || failed.length ? "stale" : "current", age_seconds: age, window_seconds: window, failed_sources: failed };
+  const paused = snapshot.monitoring_status === "paused" && !active && !failed.length;
+  return { status: paused ? "paused" : age > window || failed.length || (snapshot.monitoring_status === "paused" && active) ? "stale" : "current", age_seconds: age, window_seconds: window, failed_sources: failed };
 }
 function publicSnapshot(snapshot) {
   if (!snapshot) return { schema_version: 1, status: "unavailable", freshness: freshness(null), votes: [], events: [] };
@@ -181,13 +182,14 @@ async function watchVotes(db, snapshot, args) {
   const failed = Object.entries(sources).filter(([, info]) => !["connected", "paused"].includes(info.status)).map(([name]) => name);
   const expected = args.chamber === "House" ? ["House Clerk"] : args.chamber === "Senate" ? ["Senate roll calls", "Senate webcast"] : ["House Clerk", "Senate roll calls", "Senate webcast"];
   const missingSources = expected.filter(name => !sources[name]);
-  const updatesDelayed = today && fresh.status !== "current";
+  const updatesDelayed = today && fresh.status === "stale";
   const incomplete = !snapshot || missingDates > 0 || (today && (failed.length > 0 || missingSources.length > 0 ||
     (updatesDelayed && (!records.length || records.some(v => v.status === "live")))));
   const status = !snapshot && !records.length ? "unavailable" : incomplete ? "incomplete" : records.some(v => v.status === "live") ? "active" : records.length ? "available" : today ? "no_votes" : "unknown";
   return { schema_version: 1, date: day, chamber: args.chamber || null, status, votes: records,
     vote_count: records.length, missing_vote_dates: missingDates, freshness: fresh,
     source_status: sources, missing_sources: missingSources, published_at: snapshot?.published_at || null,
+    monitoring_status: snapshot?.monitoring_status || "unknown",
     updates_delayed: updatesDelayed,
     coverage: status === "unknown" ? "No archived votes found; historical coverage is not guaranteed" : incomplete ? "Some sources or vote dates are unavailable" : !today ? "Historical archive coverage is unverified" : updatesDelayed ? "Observed final votes; live updates delayed" : "Observed votes",
     complete_page: true };
