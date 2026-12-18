@@ -8,9 +8,11 @@ Live endpoint: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/v1/lat
 
 To see all votes for a day inside an AI chat, ask for “all today's votes.” `watch_votes` returns one inline dashboard with House and Senate cards, a date picker, source status, and live updates for today. `watch_vote` remains available for one specific vote, with current totals, threshold, freshness, source, and recent observations. Clients without MCP Apps support receive the same observations as text. The in-chat widget requires the client to support MCP Apps; a plain MCP connection alone cannot force a chat client to display it.
 
+Illustrative ChatGPT conversation preview with the December 17, 2026 vote data:
+
 | Desktop | Mobile |
 | :--- | :--- |
-| ![Desktop daily widget for December 17, 2026, showing House and Senate vote cards with tally bars](docs/images/daily-widget-2026-12-17.png) | ![Mobile daily widget for December 17, 2026, showing the same vote cards in a 390 px viewport](docs/images/daily-widget-2026-12-17-mobile.png) |
+| ![Desktop chat preview showing a vote request and the Congress Votes widget with House and Senate cards](docs/images/chatgpt-conversation-2026-12-17-desktop.png) | ![Mobile chat preview showing the same request and widget in a 390 px viewport](docs/images/chatgpt-conversation-2026-12-17-mobile.png) |
 
 Watch page: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/watch> (or `?chamber=House` / `?chamber=Senate`). It catches up through actual recorded tally observations on load and then refreshes the current snapshot every five seconds. It has no playback controls and never fabricates a vote sequence. When the motion's rule is recognized, it marks the required support share and computes the needed yeas from the votes cast so far. The live number can change; final results come from the official roll call. Agent guidance is in [AGENTS.md](AGENTS.md).
 
