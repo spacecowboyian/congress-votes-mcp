@@ -55,7 +55,7 @@ Pushes to `main` run tests, apply D1 migrations, deploy the Worker, and smoke te
 
 The separate `scripts/archive.py` reads the collector's SQLite archive, exports only sanitized completed votes into `data/YYYY-MM-DD/`, and updates `data/index.json`. Run with `--push` to commit and push changed data files. Its launch agent runs hourly. It will not stage or commit unrelated work.
 
-Never commit the token, the local state, or raw caption captures. The publisher stores a local snapshot and append-only publication log at `~/.local/state/congress-votes-publisher/` before uploading. It checks the collector every 5 seconds and sends changed state immediately, including final corrections after adjournment. Active votes get a heartbeat every 10 seconds while a chamber is in session. Idle periods do not get heartbeats, so the last public source check may age after adjournment.
+Never commit the token, the local state, or raw caption captures. The publisher stores a local snapshot and append-only publication log at `~/.local/state/congress-votes-publisher/` before uploading. It checks the collector every 5 seconds and sends changed state immediately, including final corrections after adjournment. While a chamber is in session, it sends a heartbeat every 10 seconds for active votes or 60 seconds while idle. On adjournment it publishes a paused state once, then stops heartbeats until monitoring resumes.
 
 ## Rollback
 

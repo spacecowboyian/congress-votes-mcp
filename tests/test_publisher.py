@@ -38,6 +38,9 @@ class PublisherTests(unittest.TestCase):
         self.assertTrue(should_publish(idle, idle_digest, digest, 0, False))
         self.assertTrue(should_publish(live, digest, digest, time.monotonic() - 11, True))
         self.assertFalse(should_publish(live, digest, digest, time.monotonic() - 11, False))
+        self.assertFalse(should_publish(idle, idle_digest, idle_digest, time.monotonic() - 59, True))
+        self.assertTrue(should_publish(idle, idle_digest, idle_digest, time.monotonic() - 61, True))
+        self.assertTrue(should_publish({**idle, "monitoring_status": "paused"}, "paused", idle_digest, 0, False))
 
     def test_check_timestamp_does_not_create_new_event(self):
         one = build_snapshot(self.state)

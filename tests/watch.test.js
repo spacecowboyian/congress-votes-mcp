@@ -153,6 +153,14 @@ test("stale monitoring does not label observed final votes as missing data", asy
   assert.match(dom.window.document.getElementById("health").textContent, /1 vote · Updates delayed · Last source check 1h/);
   assert.doesNotMatch(dom.window.document.getElementById("health").textContent, /Data incomplete/);
   dom.window.close();
+  const paused = (await rpc(mockEnv({ ...stale, monitoring_status: "paused" }), "tools/call", { name: "watch_votes", arguments: { date: today } })).structuredContent;
+  assert.equal(paused.status, "available");
+  assert.equal(paused.freshness.status, "paused");
+  assert.equal(paused.updates_delayed, false);
+  const pausedDom = new JSDOM(await readFile(new URL("../ui/daily.html", import.meta.url), "utf8"));
+  renderDaily(pausedDom.window.document, paused, today, "", new Set());
+  assert.match(pausedDom.window.document.getElementById("health").textContent, /Monitoring paused between sessions/);
+  pausedDom.window.close();
   assert.equal((await rpc(mockEnv({ ...stale, votes: [] }), "tools/call", { name: "watch_votes", arguments: { date: today } })).structuredContent.status, "incomplete");
   const live = vote("house-live", "House", `${today}T10:00:00-05:00`, "live");
   assert.equal((await rpc(mockEnv({ ...stale, votes: [live], active_votes: [live.key] }), "tools/call", { name: "watch_votes", arguments: { date: today } })).structuredContent.status, "incomplete");
