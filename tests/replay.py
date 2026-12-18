@@ -4,6 +4,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+from zoneinfo import ZoneInfo
 
 BASE = os.getenv("ENDPOINT", "http://127.0.0.1:8788").rstrip("/")
 TOKEN = os.getenv("PUBLISH_TOKEN", "test-token")
@@ -37,12 +38,17 @@ def main():
         current["published_at"] = stamp(index * 2)
         current["last_checked_at"] = stamp(index * 2)
         if stage != "idle":
-            current["votes"] = [{**vote, "yeas": 67 if index >= 2 else 0, "nays": 12 if index >= 2 else 0, "status": "final" if stage == "official" else "live"}]
+            current["votes"] = [{**vote, "yeas": 67 if index >= 2 else 0, "nays": 12 if index >= 2 else 0, "status": "final" if stage == "official" else "live", "started_at": stamp(2), **({"final_at": stamp(8)} if stage == "official" else {})}]
             current["active_votes"] = [] if stage == "official" else [key]
             current["status"] = "idle" if stage == "official" else "active"
             current["events"] = [{"id": "fixture-1", "vote_key": key, "kind": "tally", "occurred_at": stamp(2), "source": "https://www.senate.gov/"}]
         if stage == "source_error":
             current["source_status"]["Senate webcast"]["status"] = "error"
+        if stage == "official":
+            for number in (379, 380):
+                current["votes"].append({"key": f"house-test-{number}", "chamber": "House", "measure": "H.R. 185", "description": f"Local House roll {number}", "question": "On passage", "status": "final", "yeas": 415, "nays": 5, "roll_number": number, "final_at": stamp(8), "source": f"https://clerk.house.gov/evs/2026/roll{number}.xml"})
+            current["source_status"]["House Clerk"] = {"status": "connected"}
+            current["source_status"]["Senate roll calls"] = {"status": "connected"}
         code, result = request("/v1/latest.json", "PUT", current, TOKEN)
         assert code == 200, (stage, code, result)
         code, readback = request("/v1/latest.json")
@@ -56,7 +62,13 @@ def main():
     rpc = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search_past_votes", "arguments": {"query": "S. Test"}}}
     code, result = request("/mcp", "POST", rpc)
     assert code == 200 and result["result"]["structuredContent"]["results"][0]["key"] == key
-    print("Replay passed:", " → ".join(stages), "; auth, invalid, stale, archive search passed")
+    day = now.astimezone(ZoneInfo("America/New_York")).date().isoformat()
+    code, daily = request(f"/v1/votes?date={day}")
+    assert code == 200 and {key, "house-test-379", "house-test-380"}.issubset({v["key"] for v in daily["votes"]})
+    rpc = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "watch_votes", "arguments": {"date": day}}}
+    code, result = request("/mcp", "POST", rpc)
+    assert code == 200 and len(result["result"]["structuredContent"]["votes"]) >= 3
+    print("Replay passed:", " → ".join(stages), "; auth, stale, archive and daily multi-vote queries passed")
 
 
 if __name__ == "__main__":

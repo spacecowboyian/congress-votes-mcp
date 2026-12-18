@@ -24,7 +24,7 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: npm run build:widget && git diff --exit-code src/generated-widget.js congress_votes_local/widget.html
+      - run: npm run build:widget && git diff --exit-code src/generated-widget.js src/generated-daily.js congress_votes_local/widget.html
       - run: npm test
 
   deploy:
@@ -58,3 +58,4 @@ jobs:
         run: |
           curl --fail --silent --show-error --retry 5 --retry-delay 2 https://congress-votes-mcp.congress-votes-mcp.workers.dev/v1/index.json > /dev/null
           curl --fail --silent --show-error --retry 5 --retry-delay 2 https://congress-votes-mcp.congress-votes-mcp.workers.dev/watch > /dev/null
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 https://congress-votes-mcp.congress-votes-mcp.workers.dev/v1/votes > /dev/null

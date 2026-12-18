@@ -9,12 +9,13 @@
     "db:migrate:local": "wrangler d1 migrations apply congress-votes --local",
     "db:migrate:remote": "wrangler d1 migrations apply congress-votes --remote",
     "build:widget": "node scripts/build-widget.mjs",
-    "test": "python3 -m unittest discover -s tests && node --test tests/watch.test.js",
+    "test": "python3 -m unittest discover -s tests && node --test tests/*.test.js",
     "test:integration": "python3 tests/replay.py"
   },
   "devDependencies": {
     "@modelcontextprotocol/ext-apps": "^1.1.2",
     "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
     "wrangler": "4.176.0"
   }
 }
