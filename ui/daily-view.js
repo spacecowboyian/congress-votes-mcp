@@ -64,11 +64,13 @@ export function renderDaily(document, data, selectedDate, selectedChamber, expan
     rememberExpanded();
     active = data.votes.some(v => v.status === "live");
     const health = $("health");
-    const failed = Object.entries(data.source_status || {}).filter(([, s]) => s.status !== "connected").map(([name, s]) => `${name}: ${s.status}`);
+    const failed = Object.entries(data.source_status || {}).filter(([, s]) => !["connected", "paused"].includes(s.status)).map(([name, s]) => `${name}: ${s.status}`);
     const freshness = data.freshness || {};
+    const age = freshness.age_seconds == null ? "Source freshness unknown" :
+      `Last source check ${freshness.age_seconds < 60 ? `${freshness.age_seconds}s` : freshness.age_seconds < 3600 ? `${Math.floor(freshness.age_seconds / 60)}m` : `${Math.floor(freshness.age_seconds / 3600)}h ${Math.floor(freshness.age_seconds % 3600 / 60)}m`} ago`;
     const state = data.status === "unavailable" ? "Data unavailable" : data.status === "incomplete" ? "Data incomplete" : data.status === "unknown" ? "No archived votes found; coverage unconfirmed" : data.status === "no_votes" ? "No votes observed" : `${data.vote_count} vote${data.vote_count === 1 ? "" : "s"}`;
-    health.textContent = [state, freshness.age_seconds == null ? "Source freshness unknown" : `Checked ${freshness.age_seconds}s ago`, ...failed, ...(data.missing_sources || []).map(name => `${name}: unavailable`), data.coverage === "Historical archive coverage is unverified" ? data.coverage : "", data.error || ""].filter(Boolean).join(" · ");
-    health.classList.toggle("warn", ["unavailable", "incomplete", "unknown"].includes(data.status) || failed.length > 0);
+    health.textContent = [state, data.updates_delayed ? "Updates delayed" : "", age, ...failed, ...(data.missing_sources || []).map(name => `${name}: unavailable`), data.coverage === "Historical archive coverage is unverified" ? data.coverage : "", data.error || ""].filter(Boolean).join(" · ");
+    health.classList.toggle("warn", ["unavailable", "incomplete", "unknown"].includes(data.status) || data.updates_delayed || failed.length > 0);
     const groups = $("groups"); groups.replaceChildren();
     if (!data.votes.length) { groups.append(node("p", data.coverage || state, "empty")); return; }
     for (const chamber of ["House", "Senate"]) {
