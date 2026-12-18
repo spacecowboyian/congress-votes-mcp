@@ -1,0 +1,71 @@
+// DOM rendering is separate from the MCP bridge so it can be tested directly.
+export function renderDaily(document, data, selectedDate, selectedChamber, expanded) {
+  const $ = id => document.getElementById(id);
+  let active = false;
+  function node(tag, text, className) {
+    const el = document.createElement(tag);
+    if (text != null) el.textContent = String(text);
+    if (className) el.className = className;
+    return el;
+  }
+  function line(parent, ...children) { parent.append(...children); return parent; }
+  function safeSource(vote) {
+    const value = vote.final_source || vote.source;
+    return typeof value === "string" && value.startsWith("https://") ? value : null;
+  }
+  function rememberExpanded() {
+    for (const details of document.querySelectorAll("details[data-key]")) {
+      if (details.open) expanded.add(details.dataset.key);
+      else expanded.delete(details.dataset.key);
+    }
+  }
+  function voteCard(vote) {
+    const card = node("article", null, "vote-card");
+    const head = node("div", null, "card-head");
+    line(head, node("strong", `Roll ${vote.roll_number ?? "—"} · ${vote.measure || "Measure pending"}`), node("span", vote.status === "live" ? "Live observation" : "Final", "badge"));
+    if (vote.result) head.append(node("span", vote.result, "badge"));
+    card.append(head, node("p", vote.description || "Description pending", "description"), node("p", vote.question || "Question pending", "question"));
+    const tally = node("div", null, "tally");
+    line(tally, node("span", `${vote.yeas ?? "—"} yea`, "yea"), node("span", `${vote.nays ?? "—"} nay`, "nay"), node("span", `${vote.present ?? "—"} present`));
+    card.append(tally);
+    const source = safeSource(vote);
+    if (source) { const a = node("a", vote.status === "final" ? "Official source" : "Live source (preliminary)"); a.href = source; a.target = "_blank"; a.rel = "noopener"; card.append(a); }
+    else card.append(node("div", "Official source pending", "meta"));
+    const details = node("details"); details.dataset.key = vote.key; details.open = expanded.has(vote.key);
+    details.append(node("summary", "Details"));
+    details.append(node("div", `Vote date: ${vote.vote_date} · ${vote.key}`, "meta"));
+    if (vote.final_at || vote.started_at) details.append(node("div", `Time: ${vote.final_at || vote.started_at}`, "meta"));
+    if (vote.events?.length) {
+      const list = node("ul");
+      for (const event of vote.events) list.append(node("li", `${event.occurred_at || event.time || ""} · ${event.text || event.kind}`));
+      details.append(list);
+    }
+    details.addEventListener("toggle", () => { if (details.open) expanded.add(vote.key); else expanded.delete(vote.key); });
+    card.append(details);
+    return card;
+  }
+  function render() {
+    if (!data || !Array.isArray(data.votes) || data.date !== selectedDate || (data.chamber || "") !== selectedChamber) return;
+    rememberExpanded();
+    active = data.votes.some(v => v.status === "live");
+    const health = $("health");
+    const failed = Object.entries(data.source_status || {}).filter(([, s]) => s.status !== "connected").map(([name, s]) => `${name}: ${s.status}`);
+    const freshness = data.freshness || {};
+    const state = data.status === "unavailable" ? "Data unavailable" : data.status === "incomplete" ? "Data incomplete" : data.status === "unknown" ? "No archived votes found; coverage unconfirmed" : data.status === "no_votes" ? "No votes observed" : `${data.vote_count} vote${data.vote_count === 1 ? "" : "s"}`;
+    health.textContent = [state, freshness.age_seconds == null ? "Source freshness unknown" : `Checked ${freshness.age_seconds}s ago`, ...failed, ...(data.missing_sources || []).map(name => `${name}: unavailable`), data.coverage === "Historical archive coverage is unverified" ? data.coverage : "", data.error || ""].filter(Boolean).join(" · ");
+    health.classList.toggle("warn", ["unavailable", "incomplete", "unknown"].includes(data.status) || failed.length > 0);
+    const groups = $("groups"); groups.replaceChildren();
+    if (!data.votes.length) { groups.append(node("p", data.coverage || state, "empty")); return; }
+    for (const chamber of ["House", "Senate"]) {
+      if (selectedChamber && selectedChamber !== chamber) continue;
+      const section = node("section");
+      const votes = data.votes.filter(v => v.chamber === chamber);
+      section.append(node("h2", `${chamber} · ${votes.length}`));
+      if (votes.length) section.append(...votes.map(voteCard));
+      else section.append(node("p", "No votes observed in this chamber.", "meta"));
+      groups.append(section);
+    }
+  }
+  render();
+  return active;
+}

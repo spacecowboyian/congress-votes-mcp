@@ -1,0 +1,13 @@
+{
+  "verified_against": [
+    "https://clerk.house.gov/evs/2026/roll379.xml",
+    "https://clerk.house.gov/evs/2026/roll380.xml",
+    "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00316.xml"
+  ],
+  "votes": [
+    { "key": "house-2026-379", "chamber": "House", "roll_number": 379, "measure": "H.R. 185", "description": "Epstein Files Transparency Act II", "question": "Passage, Objections of the President To The Contrary Notwithstanding", "status": "final", "result": "Passed", "yeas": 415, "nays": 5, "final_at": "2026-12-17T10:46:00-05:00", "final_source": "https://clerk.house.gov/evs/2026/roll379.xml" },
+    { "key": "house-2026-380", "chamber": "House", "roll_number": 380, "measure": "H.R. 8730", "description": "Connected Vehicle Security Act", "question": "On Motion to Suspend the Rules and Concur in the Senate Amendments", "status": "final", "result": "Passed", "yeas": 405, "nays": 7, "present": 1, "final_at": "2026-12-17T10:55:00-05:00", "final_source": "https://clerk.house.gov/evs/2026/roll380.xml" },
+    { "key": "senate-119-2-316", "chamber": "Senate", "roll_number": 316, "measure": "H.R. 185", "description": "To amend the Epstein Files Transparency Act with respect to enforcement by an attorney general of a State, and for other purposes.", "question": "On Overriding the Veto H.R. 185", "status": "final", "result": "Veto Overridden", "yeas": 98, "nays": 1, "final_at": "2026-12-17T13:15:00-05:00", "final_source": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00316.xml" },
+    { "key": "house-2026-378", "chamber": "House", "roll_number": 378, "measure": "H.R. 9237", "description": "Take Care of America’s Veterans Act", "question": "On Motion to Suspend the Rules and Concur in the Senate Amendment", "status": "final", "result": "Passed", "yeas": 372, "nays": 51, "final_at": "2026-12-16T23:25:00-05:00", "final_source": "https://clerk.house.gov/evs/2026/roll378.xml" }
+  ]
+}
