@@ -28,6 +28,21 @@ export function renderDaily(document, data, selectedDate, selectedChamber, expan
     const tally = node("div", null, "tally");
     line(tally, node("span", `${vote.yeas ?? "—"} yea`, "yea"), node("span", `${vote.nays ?? "—"} nay`, "nay"), node("span", `${vote.present ?? "—"} present`));
     card.append(tally);
+    const counts = [vote.yeas, vote.nays, vote.present].map(value =>
+      value == null || !Number.isFinite(Number(value)) || Number(value) < 0 ? 0 : Number(value));
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    if (total > 0) {
+      const bar = node("div", null, "vote-bar");
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", `Recorded vote share: ${counts[0]} yea, ${counts[1]} nay, ${counts[2]} present`);
+      for (const [index, kind] of ["yea", "nay", "present"].entries()) {
+        if (!counts[index]) continue;
+        const segment = node("div", null, `vote-bar-${kind}`);
+        segment.style.flexGrow = String(counts[index]);
+        bar.append(segment);
+      }
+      card.append(bar);
+    }
     const source = safeSource(vote);
     if (source) { const a = node("a", vote.status === "final" ? "Official source" : "Live source (preliminary)"); a.href = source; a.target = "_blank"; a.rel = "noopener"; card.append(a); }
     else card.append(node("div", "Official source pending", "meta"));

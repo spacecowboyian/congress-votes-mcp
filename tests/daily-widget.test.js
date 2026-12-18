@@ -23,6 +23,9 @@ test("one daily widget renders House and Senate cards from one complete tool res
   assert.equal(document.querySelectorAll(".vote-card").length, 3);
   assert.deepEqual([...document.querySelectorAll("h2")].map(x => x.textContent), ["House · 2", "Senate · 1"]);
   assert.equal(document.querySelectorAll(".vote-card a[href^='https://']").length, 3);
+  assert.equal(document.querySelectorAll(".vote-card .vote-bar").length, 3);
+  assert.equal(document.querySelector(".vote-bar").getAttribute("aria-label"), "Recorded vote share: 415 yea, 5 nay, 0 present");
+  assert.deepEqual([...document.querySelector(".vote-bar").children].map(x => x.style.flexGrow), ["415", "5"]);
   assert.match(document.querySelector(".vote-card").textContent, /Roll 379.*H.R. 185/);
   assert.match(document.querySelector(".vote-card").textContent, /On overriding the veto/);
   dom.window.close();
@@ -41,7 +44,19 @@ test("refresh adds new votes and changes active tallies without collapsing detai
   assert.equal(document.querySelectorAll(".vote-card").length, 2);
   assert.equal(document.querySelector("details[data-key='house-379']").open, true);
   assert.match(document.querySelector(".vote-card").textContent, /416 yea/);
+  assert.equal(document.querySelector(".vote-bar-yea").style.flexGrow, "416");
   assert.equal(document.getElementById("date").value, date);
+  dom.window.close();
+});
+
+test("daily bar includes present votes and omits a chart when no tally exists", () => {
+  const dom = new JSDOM(html);
+  const { document } = dom.window;
+  renderDaily(document, snapshot([{ ...vote("house-380", "House", 380), yeas: 405, nays: 7, present: 1 }]), date, "", new Set());
+  assert.deepEqual([...document.querySelectorAll(".vote-bar > div")].map(x => x.style.flexGrow), ["405", "7", "1"]);
+  assert.equal(document.querySelector(".vote-bar").getAttribute("aria-label"), "Recorded vote share: 405 yea, 7 nay, 1 present");
+  renderDaily(document, snapshot([{ ...vote("house-380", "House", 380), yeas: null, nays: null, present: null }]), date, "", new Set());
+  assert.equal(document.querySelector(".vote-bar"), null);
   dom.window.close();
 });
 
