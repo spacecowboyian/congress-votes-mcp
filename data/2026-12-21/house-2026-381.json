@@ -1,0 +1,3088 @@
+{
+  "date_utc": "2026-12-21",
+  "events": [
+    {
+      "chamber": "House",
+      "id": 982,
+      "kind": "official",
+      "label": "Official",
+      "nays": 173,
+      "occurred_at": "2026-12-21T16:26-05:00",
+      "source": "https://clerk.house.gov/evs/2026/roll381.xml",
+      "text": "House roll 381: 159 aye, 173 nay",
+      "time": "2026-12-21T21:50:39+00:00",
+      "time_kind": "official",
+      "vote_key": "house-2026-381",
+      "yeas": 159
+    }
+  ],
+  "schema_version": 1,
+  "vote": {
+    "absent": 100,
+    "chamber": "House",
+    "created": "2026-12-21T21:50:39+00:00",
+    "description": "To direct the Secretary of Agriculture to convey certain National Forest System land located in Franklin County, Mississippi, and for other purposes",
+    "final_at": "2026-12-21T16:26-05:00",
+    "final_source": "https://clerk.house.gov/evs/2026/roll381.xml",
+    "key": "house-2026-381",
+    "measure": "S. 2440",
+    "members": {
+      "A000055": {
+        "choice": "Yea",
+        "id": "A000055",
+        "name": "Aderholt",
+        "party": "R",
+        "state": "AL"
+      },
+      "A000148": {
+        "choice": "Nay",
+        "id": "A000148",
+        "name": "Auchincloss",
+        "party": "D",
+        "state": "MA"
+      },
+      "A000369": {
+        "choice": "Not Voting",
+        "id": "A000369",
+        "name": "Amodei (NV)",
+        "party": "R",
+        "state": "NV"
+      },
+      "A000370": {
+        "choice": "Nay",
+        "id": "A000370",
+        "name": "Adams",
+        "party": "D",
+        "state": "NC"
+      },
+      "A000371": {
+        "choice": "Nay",
+        "id": "A000371",
+        "name": "Aguilar",
+        "party": "D",
+        "state": "CA"
+      },
+      "A000372": {
+        "choice": "Yea",
+        "id": "A000372",
+        "name": "Allen",
+        "party": "R",
+        "state": "GA"
+      },
+      "A000375": {
+        "choice": "Yea",
+        "id": "A000375",
+        "name": "Arrington",
+        "party": "R",
+        "state": "TX"
+      },
+      "A000379": {
+        "choice": "Not Voting",
+        "id": "A000379",
+        "name": "Alford",
+        "party": "R",
+        "state": "MO"
+      },
+      "A000380": {
+        "choice": "Nay",
+        "id": "A000380",
+        "name": "Amo",
+        "party": "D",
+        "state": "RI"
+      },
+      "A000381": {
+        "choice": "Nay",
+        "id": "A000381",
+        "name": "Ansari",
+        "party": "D",
+        "state": "AZ"
+      },
+      "B000490": {
+        "choice": "Nay",
+        "id": "B000490",
+        "name": "Bishop",
+        "party": "D",
+        "state": "GA"
+      },
+      "B000668": {
+        "choice": "Yea",
+        "id": "B000668",
+        "name": "Bentz",
+        "party": "R",
+        "state": "OR"
+      },
+      "B000740": {
+        "choice": "Not Voting",
+        "id": "B000740",
+        "name": "Bice",
+        "party": "R",
+        "state": "OK"
+      },
+      "B000825": {
+        "choice": "Yea",
+        "id": "B000825",
+        "name": "Boebert",
+        "party": "R",
+        "state": "CO"
+      },
+      "B001257": {
+        "choice": "Yea",
+        "id": "B001257",
+        "name": "Bilirakis",
+        "party": "R",
+        "state": "FL"
+      },
+      "B001260": {
+        "choice": "Not Voting",
+        "id": "B001260",
+        "name": "Buchanan",
+        "party": "R",
+        "state": "FL"
+      },
+      "B001278": {
+        "choice": "Nay",
+        "id": "B001278",
+        "name": "Bonamici",
+        "party": "D",
+        "state": "OR"
+      },
+      "B001281": {
+        "choice": "Nay",
+        "id": "B001281",
+        "name": "Beatty",
+        "party": "D",
+        "state": "OH"
+      },
+      "B001282": {
+        "choice": "Not Voting",
+        "id": "B001282",
+        "name": "Barr",
+        "party": "R",
+        "state": "KY"
+      },
+      "B001285": {
+        "choice": "Not Voting",
+        "id": "B001285",
+        "name": "Brownley",
+        "party": "D",
+        "state": "CA"
+      },
+      "B001287": {
+        "choice": "Nay",
+        "id": "B001287",
+        "name": "Bera",
+        "party": "D",
+        "state": "CA"
+      },
+      "B001291": {
+        "choice": "Yea",
+        "id": "B001291",
+        "name": "Babin",
+        "party": "R",
+        "state": "TX"
+      },
+      "B001292": {
+        "choice": "Nay",
+        "id": "B001292",
+        "name": "Beyer",
+        "party": "D",
+        "state": "VA"
+      },
+      "B001295": {
+        "choice": "Yea",
+        "id": "B001295",
+        "name": "Bost",
+        "party": "R",
+        "state": "IL"
+      },
+      "B001296": {
+        "choice": "Nay",
+        "id": "B001296",
+        "name": "Boyle (PA)",
+        "party": "D",
+        "state": "PA"
+      },
+      "B001298": {
+        "choice": "Yea",
+        "id": "B001298",
+        "name": "Bacon",
+        "party": "R",
+        "state": "NE"
+      },
+      "B001300": {
+        "choice": "Nay",
+        "id": "B001300",
+        "name": "Barragán",
+        "party": "D",
+        "state": "CA"
+      },
+      "B001301": {
+        "choice": "Not Voting",
+        "id": "B001301",
+        "name": "Bergman",
+        "party": "R",
+        "state": "MI"
+      },
+      "B001302": {
+        "choice": "Yea",
+        "id": "B001302",
+        "name": "Biggs (AZ)",
+        "party": "R",
+        "state": "AZ"
+      },
+      "B001306": {
+        "choice": "Yea",
+        "id": "B001306",
+        "name": "Balderson",
+        "party": "R",
+        "state": "OH"
+      },
+      "B001307": {
+        "choice": "Nay",
+        "id": "B001307",
+        "name": "Baird",
+        "party": "R",
+        "state": "IN"
+      },
+      "B001309": {
+        "choice": "Yea",
+        "id": "B001309",
+        "name": "Burchett",
+        "party": "R",
+        "state": "TN"
+      },
+      "B001313": {
+        "choice": "Nay",
+        "id": "B001313",
+        "name": "Brown",
+        "party": "D",
+        "state": "OH"
+      },
+      "B001314": {
+        "choice": "Yea",
+        "id": "B001314",
+        "name": "Bean (FL)",
+        "party": "R",
+        "state": "FL"
+      },
+      "B001315": {
+        "choice": "Nay",
+        "id": "B001315",
+        "name": "Budzinski",
+        "party": "D",
+        "state": "IL"
+      },
+      "B001316": {
+        "choice": "Yea",
+        "id": "B001316",
+        "name": "Burlison",
+        "party": "R",
+        "state": "MO"
+      },
+      "B001317": {
+        "choice": "Yea",
+        "id": "B001317",
+        "name": "Brecheen",
+        "party": "R",
+        "state": "OK"
+      },
+      "B001318": {
+        "choice": "Nay",
+        "id": "B001318",
+        "name": "Balint",
+        "party": "D",
+        "state": "VT"
+      },
+      "B001321": {
+        "choice": "Yea",
+        "id": "B001321",
+        "name": "Barrett",
+        "party": "R",
+        "state": "MI"
+      },
+      "B001322": {
+        "choice": "Nay",
+        "id": "B001322",
+        "name": "Baumgartner",
+        "party": "R",
+        "state": "WA"
+      },
+      "B001323": {
+        "choice": "Yea",
+        "id": "B001323",
+        "name": "Begich",
+        "party": "R",
+        "state": "AK"
+      },
+      "B001324": {
+        "choice": "Nay",
+        "id": "B001324",
+        "name": "Bell",
+        "party": "D",
+        "state": "MO"
+      },
+      "B001325": {
+        "choice": "Yea",
+        "id": "B001325",
+        "name": "Biggs (SC)",
+        "party": "R",
+        "state": "SC"
+      },
+      "B001326": {
+        "choice": "Nay",
+        "id": "B001326",
+        "name": "Bynum",
+        "party": "D",
+        "state": "OR"
+      },
+      "B001327": {
+        "choice": "Yea",
+        "id": "B001327",
+        "name": "Bresnahan",
+        "party": "R",
+        "state": "PA"
+      },
+      "B001328": {
+        "choice": "Nay",
+        "id": "B001328",
+        "name": "Blair",
+        "party": "D",
+        "state": "GA"
+      },
+      "C000059": {
+        "choice": "Not Voting",
+        "id": "C000059",
+        "name": "Calvert",
+        "party": "R",
+        "state": "CA"
+      },
+      "C000537": {
+        "choice": "Nay",
+        "id": "C000537",
+        "name": "Clyburn",
+        "party": "D",
+        "state": "SC"
+      },
+      "C001039": {
+        "choice": "Not Voting",
+        "id": "C001039",
+        "name": "Cammack",
+        "party": "R",
+        "state": "FL"
+      },
+      "C001051": {
+        "choice": "Yea",
+        "id": "C001051",
+        "name": "Carter (TX)",
+        "party": "R",
+        "state": "TX"
+      },
+      "C001053": {
+        "choice": "Yea",
+        "id": "C001053",
+        "name": "Cole",
+        "party": "R",
+        "state": "OK"
+      },
+      "C001055": {
+        "choice": "Nay",
+        "id": "C001055",
+        "name": "Case",
+        "party": "D",
+        "state": "HI"
+      },
+      "C001059": {
+        "choice": "Not Voting",
+        "id": "C001059",
+        "name": "Costa",
+        "party": "D",
+        "state": "CA"
+      },
+      "C001061": {
+        "choice": "Nay",
+        "id": "C001061",
+        "name": "Cleaver",
+        "party": "D",
+        "state": "MO"
+      },
+      "C001063": {
+        "choice": "Nay",
+        "id": "C001063",
+        "name": "Cuellar",
+        "party": "D",
+        "state": "TX"
+      },
+      "C001066": {
+        "choice": "Nay",
+        "id": "C001066",
+        "name": "Castor (FL)",
+        "party": "D",
+        "state": "FL"
+      },
+      "C001067": {
+        "choice": "Nay",
+        "id": "C001067",
+        "name": "Clarke (NY)",
+        "party": "D",
+        "state": "NY"
+      },
+      "C001068": {
+        "choice": "Not Voting",
+        "id": "C001068",
+        "name": "Cohen",
+        "party": "D",
+        "state": "TN"
+      },
+      "C001069": {
+        "choice": "Nay",
+        "id": "C001069",
+        "name": "Courtney",
+        "party": "D",
+        "state": "CT"
+      },
+      "C001072": {
+        "choice": "Nay",
+        "id": "C001072",
+        "name": "Carson",
+        "party": "D",
+        "state": "IN"
+      },
+      "C001080": {
+        "choice": "Nay",
+        "id": "C001080",
+        "name": "Chu",
+        "party": "D",
+        "state": "CA"
+      },
+      "C001087": {
+        "choice": "Yea",
+        "id": "C001087",
+        "name": "Crawford",
+        "party": "R",
+        "state": "AR"
+      },
+      "C001091": {
+        "choice": "Nay",
+        "id": "C001091",
+        "name": "Castro (TX)",
+        "party": "D",
+        "state": "TX"
+      },
+      "C001101": {
+        "choice": "Nay",
+        "id": "C001101",
+        "name": "Clark (MA)",
+        "party": "D",
+        "state": "MA"
+      },
+      "C001103": {
+        "choice": "Yea",
+        "id": "C001103",
+        "name": "Carter (GA)",
+        "party": "R",
+        "state": "GA"
+      },
+      "C001108": {
+        "choice": "Not Voting",
+        "id": "C001108",
+        "name": "Comer",
+        "party": "R",
+        "state": "KY"
+      },
+      "C001110": {
+        "choice": "Not Voting",
+        "id": "C001110",
+        "name": "Correa",
+        "party": "D",
+        "state": "CA"
+      },
+      "C001112": {
+        "choice": "Nay",
+        "id": "C001112",
+        "name": "Carbajal",
+        "party": "D",
+        "state": "CA"
+      },
+      "C001115": {
+        "choice": "Yea",
+        "id": "C001115",
+        "name": "Cloud",
+        "party": "R",
+        "state": "TX"
+      },
+      "C001116": {
+        "choice": "Yea",
+        "id": "C001116",
+        "name": "Clyde",
+        "party": "R",
+        "state": "GA"
+      },
+      "C001117": {
+        "choice": "Nay",
+        "id": "C001117",
+        "name": "Casten",
+        "party": "D",
+        "state": "IL"
+      },
+      "C001118": {
+        "choice": "Yea",
+        "id": "C001118",
+        "name": "Cline",
+        "party": "R",
+        "state": "VA"
+      },
+      "C001119": {
+        "choice": "Not Voting",
+        "id": "C001119",
+        "name": "Craig",
+        "party": "D",
+        "state": "MN"
+      },
+      "C001120": {
+        "choice": "Not Voting",
+        "id": "C001120",
+        "name": "Crenshaw",
+        "party": "R",
+        "state": "TX"
+      },
+      "C001121": {
+        "choice": "Nay",
+        "id": "C001121",
+        "name": "Crow",
+        "party": "D",
+        "state": "CO"
+      },
+      "C001123": {
+        "choice": "Nay",
+        "id": "C001123",
+        "name": "Cisneros",
+        "party": "D",
+        "state": "CA"
+      },
+      "C001125": {
+        "choice": "Nay",
+        "id": "C001125",
+        "name": "Carter (LA)",
+        "party": "D",
+        "state": "LA"
+      },
+      "C001126": {
+        "choice": "Yea",
+        "id": "C001126",
+        "name": "Carey",
+        "party": "R",
+        "state": "OH"
+      },
+      "C001129": {
+        "choice": "Yea",
+        "id": "C001129",
+        "name": "Collins",
+        "party": "R",
+        "state": "GA"
+      },
+      "C001130": {
+        "choice": "Nay",
+        "id": "C001130",
+        "name": "Crockett",
+        "party": "D",
+        "state": "TX"
+      },
+      "C001131": {
+        "choice": "Nay",
+        "id": "C001131",
+        "name": "Casar",
+        "party": "D",
+        "state": "TX"
+      },
+      "C001132": {
+        "choice": "Yea",
+        "id": "C001132",
+        "name": "Crane",
+        "party": "R",
+        "state": "AZ"
+      },
+      "C001133": {
+        "choice": "Yea",
+        "id": "C001133",
+        "name": "Ciscomani",
+        "party": "R",
+        "state": "AZ"
+      },
+      "C001136": {
+        "choice": "Nay",
+        "id": "C001136",
+        "name": "Conaway",
+        "party": "D",
+        "state": "NJ"
+      },
+      "C001137": {
+        "choice": "Yea",
+        "id": "C001137",
+        "name": "Crank",
+        "party": "R",
+        "state": "CO"
+      },
+      "D000032": {
+        "choice": "Not Voting",
+        "id": "D000032",
+        "name": "Donalds",
+        "party": "R",
+        "state": "FL"
+      },
+      "D000096": {
+        "choice": "Nay",
+        "id": "D000096",
+        "name": "Davis (IL)",
+        "party": "D",
+        "state": "IL"
+      },
+      "D000197": {
+        "choice": "Not Voting",
+        "id": "D000197",
+        "name": "DeGette",
+        "party": "D",
+        "state": "CO"
+      },
+      "D000216": {
+        "choice": "Nay",
+        "id": "D000216",
+        "name": "DeLauro",
+        "party": "D",
+        "state": "CT"
+      },
+      "D000230": {
+        "choice": "Nay",
+        "id": "D000230",
+        "name": "Davis (NC)",
+        "party": "D",
+        "state": "NC"
+      },
+      "D000399": {
+        "choice": "Not Voting",
+        "id": "D000399",
+        "name": "Doggett",
+        "party": "D",
+        "state": "TX"
+      },
+      "D000530": {
+        "choice": "Nay",
+        "id": "D000530",
+        "name": "Deluzio",
+        "party": "D",
+        "state": "PA"
+      },
+      "D000594": {
+        "choice": "Yea",
+        "id": "D000594",
+        "name": "De La Cruz",
+        "party": "R",
+        "state": "TX"
+      },
+      "D000600": {
+        "choice": "Yea",
+        "id": "D000600",
+        "name": "Diaz-Balart",
+        "party": "R",
+        "state": "FL"
+      },
+      "D000616": {
+        "choice": "Not Voting",
+        "id": "D000616",
+        "name": "DesJarlais",
+        "party": "R",
+        "state": "TN"
+      },
+      "D000617": {
+        "choice": "Not Voting",
+        "id": "D000617",
+        "name": "DelBene",
+        "party": "D",
+        "state": "WA"
+      },
+      "D000623": {
+        "choice": "Not Voting",
+        "id": "D000623",
+        "name": "DeSaulnier",
+        "party": "D",
+        "state": "CA"
+      },
+      "D000624": {
+        "choice": "Not Voting",
+        "id": "D000624",
+        "name": "Dingell",
+        "party": "D",
+        "state": "MI"
+      },
+      "D000626": {
+        "choice": "Yea",
+        "id": "D000626",
+        "name": "Davidson",
+        "party": "R",
+        "state": "OH"
+      },
+      "D000628": {
+        "choice": "Not Voting",
+        "id": "D000628",
+        "name": "Dunn (FL)",
+        "party": "R",
+        "state": "FL"
+      },
+      "D000629": {
+        "choice": "Nay",
+        "id": "D000629",
+        "name": "Davids (KS)",
+        "party": "D",
+        "state": "KS"
+      },
+      "D000631": {
+        "choice": "Nay",
+        "id": "D000631",
+        "name": "Dean (PA)",
+        "party": "D",
+        "state": "PA"
+      },
+      "D000634": {
+        "choice": "Yea",
+        "id": "D000634",
+        "name": "Downing",
+        "party": "R",
+        "state": "MT"
+      },
+      "D000635": {
+        "choice": "Nay",
+        "id": "D000635",
+        "name": "Dexter",
+        "party": "D",
+        "state": "OR"
+      },
+      "E000071": {
+        "choice": "Yea",
+        "id": "E000071",
+        "name": "Ellzey",
+        "party": "R",
+        "state": "TX"
+      },
+      "E000235": {
+        "choice": "Not Voting",
+        "id": "E000235",
+        "name": "Ezell",
+        "party": "R",
+        "state": "MS"
+      },
+      "E000246": {
+        "choice": "Yea",
+        "id": "E000246",
+        "name": "Edwards",
+        "party": "R",
+        "state": "NC"
+      },
+      "E000294": {
+        "choice": "Yea",
+        "id": "E000294",
+        "name": "Emmer",
+        "party": "R",
+        "state": "MN"
+      },
+      "E000296": {
+        "choice": "Nay",
+        "id": "E000296",
+        "name": "Evans (PA)",
+        "party": "D",
+        "state": "PA"
+      },
+      "E000297": {
+        "choice": "Nay",
+        "id": "E000297",
+        "name": "Espaillat",
+        "party": "D",
+        "state": "NY"
+      },
+      "E000298": {
+        "choice": "Yea",
+        "id": "E000298",
+        "name": "Estes",
+        "party": "R",
+        "state": "KS"
+      },
+      "E000299": {
+        "choice": "Not Voting",
+        "id": "E000299",
+        "name": "Escobar",
+        "party": "D",
+        "state": "TX"
+      },
+      "E000300": {
+        "choice": "Yea",
+        "id": "E000300",
+        "name": "Evans (CO)",
+        "party": "R",
+        "state": "CO"
+      },
+      "E000301": {
+        "choice": "Nay",
+        "id": "E000301",
+        "name": "Elfreth",
+        "party": "D",
+        "state": "MD"
+      },
+      "F000110": {
+        "choice": "Not Voting",
+        "id": "F000110",
+        "name": "Fields",
+        "party": "D",
+        "state": "LA"
+      },
+      "F000246": {
+        "choice": "Yea",
+        "id": "F000246",
+        "name": "Fallon",
+        "party": "R",
+        "state": "TX"
+      },
+      "F000446": {
+        "choice": "Yea",
+        "id": "F000446",
+        "name": "Feenstra",
+        "party": "R",
+        "state": "IA"
+      },
+      "F000450": {
+        "choice": "Yea",
+        "id": "F000450",
+        "name": "Foxx",
+        "party": "R",
+        "state": "NC"
+      },
+      "F000454": {
+        "choice": "Nay",
+        "id": "F000454",
+        "name": "Foster",
+        "party": "D",
+        "state": "IL"
+      },
+      "F000459": {
+        "choice": "Yea",
+        "id": "F000459",
+        "name": "Fleischmann",
+        "party": "R",
+        "state": "TN"
+      },
+      "F000462": {
+        "choice": "Not Voting",
+        "id": "F000462",
+        "name": "Frankel, Lois",
+        "party": "D",
+        "state": "FL"
+      },
+      "F000466": {
+        "choice": "Nay",
+        "id": "F000466",
+        "name": "Fitzpatrick",
+        "party": "R",
+        "state": "PA"
+      },
+      "F000468": {
+        "choice": "Nay",
+        "id": "F000468",
+        "name": "Fletcher",
+        "party": "D",
+        "state": "TX"
+      },
+      "F000469": {
+        "choice": "Yea",
+        "id": "F000469",
+        "name": "Fulcher",
+        "party": "R",
+        "state": "ID"
+      },
+      "F000470": {
+        "choice": "Yea",
+        "id": "F000470",
+        "name": "Fischbach",
+        "party": "R",
+        "state": "MN"
+      },
+      "F000471": {
+        "choice": "Yea",
+        "id": "F000471",
+        "name": "Fitzgerald",
+        "party": "R",
+        "state": "WI"
+      },
+      "F000472": {
+        "choice": "Yea",
+        "id": "F000472",
+        "name": "Franklin, Scott",
+        "party": "R",
+        "state": "FL"
+      },
+      "F000474": {
+        "choice": "Yea",
+        "id": "F000474",
+        "name": "Flood",
+        "party": "R",
+        "state": "NE"
+      },
+      "F000475": {
+        "choice": "Yea",
+        "id": "F000475",
+        "name": "Finstad",
+        "party": "R",
+        "state": "MN"
+      },
+      "F000476": {
+        "choice": "Nay",
+        "id": "F000476",
+        "name": "Frost",
+        "party": "D",
+        "state": "FL"
+      },
+      "F000477": {
+        "choice": "Nay",
+        "id": "F000477",
+        "name": "Foushee",
+        "party": "D",
+        "state": "NC"
+      },
+      "F000478": {
+        "choice": "Not Voting",
+        "id": "F000478",
+        "name": "Fry",
+        "party": "R",
+        "state": "SC"
+      },
+      "F000480": {
+        "choice": "Yea",
+        "id": "F000480",
+        "name": "Fong",
+        "party": "R",
+        "state": "CA"
+      },
+      "F000481": {
+        "choice": "Nay",
+        "id": "F000481",
+        "name": "Figures",
+        "party": "D",
+        "state": "AL"
+      },
+      "F000482": {
+        "choice": "Yea",
+        "id": "F000482",
+        "name": "Fedorchak",
+        "party": "R",
+        "state": "ND"
+      },
+      "F000483": {
+        "choice": "Nay",
+        "id": "F000483",
+        "name": "Friedman",
+        "party": "D",
+        "state": "CA"
+      },
+      "F000484": {
+        "choice": "Yea",
+        "id": "F000484",
+        "name": "Fine",
+        "party": "R",
+        "state": "FL"
+      },
+      "F000485": {
+        "choice": "Yea",
+        "id": "F000485",
+        "name": "Fuller",
+        "party": "R",
+        "state": "GA"
+      },
+      "G000546": {
+        "choice": "Yea",
+        "id": "G000546",
+        "name": "Graves",
+        "party": "R",
+        "state": "MO"
+      },
+      "G000553": {
+        "choice": "Nay",
+        "id": "G000553",
+        "name": "Green, Al (TX)",
+        "party": "D",
+        "state": "TX"
+      },
+      "G000558": {
+        "choice": "Yea",
+        "id": "G000558",
+        "name": "Guthrie",
+        "party": "R",
+        "state": "KY"
+      },
+      "G000559": {
+        "choice": "Not Voting",
+        "id": "G000559",
+        "name": "Garamendi",
+        "party": "D",
+        "state": "CA"
+      },
+      "G000565": {
+        "choice": "Yea",
+        "id": "G000565",
+        "name": "Gosar",
+        "party": "R",
+        "state": "AZ"
+      },
+      "G000568": {
+        "choice": "Yea",
+        "id": "G000568",
+        "name": "Griffith",
+        "party": "R",
+        "state": "VA"
+      },
+      "G000576": {
+        "choice": "Nay",
+        "id": "G000576",
+        "name": "Grothman",
+        "party": "R",
+        "state": "WI"
+      },
+      "G000581": {
+        "choice": "Nay",
+        "id": "G000581",
+        "name": "Gonzalez, V.",
+        "party": "D",
+        "state": "TX"
+      },
+      "G000583": {
+        "choice": "Nay",
+        "id": "G000583",
+        "name": "Gottheimer",
+        "party": "D",
+        "state": "NJ"
+      },
+      "G000586": {
+        "choice": "Nay",
+        "id": "G000586",
+        "name": "García (IL)",
+        "party": "D",
+        "state": "IL"
+      },
+      "G000587": {
+        "choice": "Nay",
+        "id": "G000587",
+        "name": "Garcia (TX)",
+        "party": "D",
+        "state": "TX"
+      },
+      "G000589": {
+        "choice": "Yea",
+        "id": "G000589",
+        "name": "Gooden",
+        "party": "R",
+        "state": "TX"
+      },
+      "G000591": {
+        "choice": "Yea",
+        "id": "G000591",
+        "name": "Guest",
+        "party": "R",
+        "state": "MS"
+      },
+      "G000592": {
+        "choice": "Nay",
+        "id": "G000592",
+        "name": "Golden (ME)",
+        "party": "D",
+        "state": "ME"
+      },
+      "G000593": {
+        "choice": "Yea",
+        "id": "G000593",
+        "name": "Gimenez",
+        "party": "R",
+        "state": "FL"
+      },
+      "G000597": {
+        "choice": "Nay",
+        "id": "G000597",
+        "name": "Garbarino",
+        "party": "R",
+        "state": "NY"
+      },
+      "G000598": {
+        "choice": "Not Voting",
+        "id": "G000598",
+        "name": "Garcia (CA)",
+        "party": "D",
+        "state": "CA"
+      },
+      "G000599": {
+        "choice": "Not Voting",
+        "id": "G000599",
+        "name": "Goldman (NY)",
+        "party": "D",
+        "state": "NY"
+      },
+      "G000600": {
+        "choice": "Nay",
+        "id": "G000600",
+        "name": "Perez",
+        "party": "D",
+        "state": "WA"
+      },
+      "G000601": {
+        "choice": "Not Voting",
+        "id": "G000601",
+        "name": "Goldman (TX)",
+        "party": "R",
+        "state": "TX"
+      },
+      "G000602": {
+        "choice": "Not Voting",
+        "id": "G000602",
+        "name": "Gillen",
+        "party": "D",
+        "state": "NY"
+      },
+      "G000603": {
+        "choice": "Yea",
+        "id": "G000603",
+        "name": "Gill (TX)",
+        "party": "R",
+        "state": "TX"
+      },
+      "G000604": {
+        "choice": "Nay",
+        "id": "G000604",
+        "name": "Goodlander",
+        "party": "D",
+        "state": "NH"
+      },
+      "G000605": {
+        "choice": "Not Voting",
+        "id": "G000605",
+        "name": "Gray",
+        "party": "D",
+        "state": "CA"
+      },
+      "G000606": {
+        "choice": "Nay",
+        "id": "G000606",
+        "name": "Grijalva",
+        "party": "D",
+        "state": "AZ"
+      },
+      "G000607": {
+        "choice": "Not Voting",
+        "id": "G000607",
+        "name": "Gallagher",
+        "party": "R",
+        "state": "CA"
+      },
+      "H000874": {
+        "choice": "Nay",
+        "id": "H000874",
+        "name": "Hoyer",
+        "party": "D",
+        "state": "MD"
+      },
+      "H001047": {
+        "choice": "Not Voting",
+        "id": "H001047",
+        "name": "Himes",
+        "party": "D",
+        "state": "CT"
+      },
+      "H001052": {
+        "choice": "Yea",
+        "id": "H001052",
+        "name": "Harris (MD)",
+        "party": "R",
+        "state": "MD"
+      },
+      "H001058": {
+        "choice": "Yea",
+        "id": "H001058",
+        "name": "Huizenga",
+        "party": "R",
+        "state": "MI"
+      },
+      "H001066": {
+        "choice": "Nay",
+        "id": "H001066",
+        "name": "Horsford",
+        "party": "D",
+        "state": "NV"
+      },
+      "H001067": {
+        "choice": "Yea",
+        "id": "H001067",
+        "name": "Hudson",
+        "party": "R",
+        "state": "NC"
+      },
+      "H001068": {
+        "choice": "Not Voting",
+        "id": "H001068",
+        "name": "Huffman",
+        "party": "D",
+        "state": "CA"
+      },
+      "H001072": {
+        "choice": "Yea",
+        "id": "H001072",
+        "name": "Hill (AR)",
+        "party": "R",
+        "state": "AR"
+      },
+      "H001077": {
+        "choice": "Not Voting",
+        "id": "H001077",
+        "name": "Higgins (LA)",
+        "party": "R",
+        "state": "LA"
+      },
+      "H001081": {
+        "choice": "Not Voting",
+        "id": "H001081",
+        "name": "Hayes",
+        "party": "D",
+        "state": "CT"
+      },
+      "H001085": {
+        "choice": "Nay",
+        "id": "H001085",
+        "name": "Houlahan",
+        "party": "D",
+        "state": "PA"
+      },
+      "H001086": {
+        "choice": "Yea",
+        "id": "H001086",
+        "name": "Harshbarger",
+        "party": "R",
+        "state": "TN"
+      },
+      "H001090": {
+        "choice": "Nay",
+        "id": "H001090",
+        "name": "Harder (CA)",
+        "party": "D",
+        "state": "CA"
+      },
+      "H001091": {
+        "choice": "Yea",
+        "id": "H001091",
+        "name": "Hinson",
+        "party": "R",
+        "state": "IA"
+      },
+      "H001093": {
+        "choice": "Yea",
+        "id": "H001093",
+        "name": "Houchin",
+        "party": "R",
+        "state": "IN"
+      },
+      "H001094": {
+        "choice": "Nay",
+        "id": "H001094",
+        "name": "Hoyle (OR)",
+        "party": "D",
+        "state": "OR"
+      },
+      "H001095": {
+        "choice": "Yea",
+        "id": "H001095",
+        "name": "Hunt",
+        "party": "R",
+        "state": "TX"
+      },
+      "H001096": {
+        "choice": "Yea",
+        "id": "H001096",
+        "name": "Hageman",
+        "party": "R",
+        "state": "WY"
+      },
+      "H001098": {
+        "choice": "Not Voting",
+        "id": "H001098",
+        "name": "Hamadeh (AZ)",
+        "party": "R",
+        "state": "AZ"
+      },
+      "H001099": {
+        "choice": "Yea",
+        "id": "H001099",
+        "name": "Haridopolos",
+        "party": "R",
+        "state": "FL"
+      },
+      "H001100": {
+        "choice": "Nay",
+        "id": "H001100",
+        "name": "Hurd (CO)",
+        "party": "R",
+        "state": "CO"
+      },
+      "H001101": {
+        "choice": "Yea",
+        "id": "H001101",
+        "name": "Harrigan",
+        "party": "R",
+        "state": "NC"
+      },
+      "H001102": {
+        "choice": "Yea",
+        "id": "H001102",
+        "name": "Harris (NC)",
+        "party": "R",
+        "state": "NC"
+      },
+      "I000056": {
+        "choice": "Not Voting",
+        "id": "I000056",
+        "name": "Issa",
+        "party": "R",
+        "state": "CA"
+      },
+      "I000058": {
+        "choice": "Nay",
+        "id": "I000058",
+        "name": "Ivey",
+        "party": "D",
+        "state": "MD"
+      },
+      "J000288": {
+        "choice": "Not Voting",
+        "id": "J000288",
+        "name": "Johnson (GA)",
+        "party": "D",
+        "state": "GA"
+      },
+      "J000289": {
+        "choice": "Yea",
+        "id": "J000289",
+        "name": "Jordan",
+        "party": "R",
+        "state": "OH"
+      },
+      "J000294": {
+        "choice": "Nay",
+        "id": "J000294",
+        "name": "Jeffries",
+        "party": "D",
+        "state": "NY"
+      },
+      "J000295": {
+        "choice": "Yea",
+        "id": "J000295",
+        "name": "Joyce (OH)",
+        "party": "R",
+        "state": "OH"
+      },
+      "J000298": {
+        "choice": "Not Voting",
+        "id": "J000298",
+        "name": "Jayapal",
+        "party": "D",
+        "state": "WA"
+      },
+      "J000299": {
+        "choice": "Yea",
+        "id": "J000299",
+        "name": "Johnson (LA)",
+        "party": "R",
+        "state": "LA"
+      },
+      "J000301": {
+        "choice": "Yea",
+        "id": "J000301",
+        "name": "Johnson (SD)",
+        "party": "R",
+        "state": "SD"
+      },
+      "J000302": {
+        "choice": "Yea",
+        "id": "J000302",
+        "name": "Joyce (PA)",
+        "party": "R",
+        "state": "PA"
+      },
+      "J000304": {
+        "choice": "Yea",
+        "id": "J000304",
+        "name": "Jackson (TX)",
+        "party": "R",
+        "state": "TX"
+      },
+      "J000305": {
+        "choice": "Not Voting",
+        "id": "J000305",
+        "name": "Jacobs",
+        "party": "D",
+        "state": "CA"
+      },
+      "J000307": {
+        "choice": "Not Voting",
+        "id": "J000307",
+        "name": "James",
+        "party": "R",
+        "state": "MI"
+      },
+      "J000309": {
+        "choice": "Nay",
+        "id": "J000309",
+        "name": "Jackson (IL)",
+        "party": "D",
+        "state": "IL"
+      },
+      "J000310": {
+        "choice": "Not Voting",
+        "id": "J000310",
+        "name": "Johnson (TX)",
+        "party": "D",
+        "state": "TX"
+      },
+      "J000311": {
+        "choice": "Yea",
+        "id": "J000311",
+        "name": "Jack",
+        "party": "R",
+        "state": "GA"
+      },
+      "K000009": {
+        "choice": "Nay",
+        "id": "K000009",
+        "name": "Kaptur",
+        "party": "D",
+        "state": "OH"
+      },
+      "K000375": {
+        "choice": "Nay",
+        "id": "K000375",
+        "name": "Keating",
+        "party": "D",
+        "state": "MA"
+      },
+      "K000376": {
+        "choice": "Yea",
+        "id": "K000376",
+        "name": "Kelly (PA)",
+        "party": "R",
+        "state": "PA"
+      },
+      "K000385": {
+        "choice": "Nay",
+        "id": "K000385",
+        "name": "Kelly (IL)",
+        "party": "D",
+        "state": "IL"
+      },
+      "K000388": {
+        "choice": "Yea",
+        "id": "K000388",
+        "name": "Kelly (MS)",
+        "party": "R",
+        "state": "MS"
+      },
+      "K000389": {
+        "choice": "Not Voting",
+        "id": "K000389",
+        "name": "Khanna",
+        "party": "D",
+        "state": "CA"
+      },
+      "K000391": {
+        "choice": "Nay",
+        "id": "K000391",
+        "name": "Krishnamoorthi",
+        "party": "D",
+        "state": "IL"
+      },
+      "K000392": {
+        "choice": "Yea",
+        "id": "K000392",
+        "name": "Kustoff",
+        "party": "R",
+        "state": "TN"
+      },
+      "K000397": {
+        "choice": "Yea",
+        "id": "K000397",
+        "name": "Kim",
+        "party": "R",
+        "state": "CA"
+      },
+      "K000398": {
+        "choice": "Yea",
+        "id": "K000398",
+        "name": "Kean",
+        "party": "R",
+        "state": "NJ"
+      },
+      "K000399": {
+        "choice": "Yea",
+        "id": "K000399",
+        "name": "Kiggans (VA)",
+        "party": "R",
+        "state": "VA"
+      },
+      "K000400": {
+        "choice": "Nay",
+        "id": "K000400",
+        "name": "Kamlager-Dove",
+        "party": "D",
+        "state": "CA"
+      },
+      "K000401": {
+        "choice": "Not Voting",
+        "id": "K000401",
+        "name": "Kiley (CA)",
+        "party": "I",
+        "state": "CA"
+      },
+      "K000402": {
+        "choice": "Nay",
+        "id": "K000402",
+        "name": "Kennedy (NY)",
+        "party": "D",
+        "state": "NY"
+      },
+      "K000403": {
+        "choice": "Yea",
+        "id": "K000403",
+        "name": "Kennedy (UT)",
+        "party": "R",
+        "state": "UT"
+      },
+      "K000405": {
+        "choice": "Not Voting",
+        "id": "K000405",
+        "name": "Knott",
+        "party": "R",
+        "state": "NC"
+      },
+      "L000273": {
+        "choice": "Nay",
+        "id": "L000273",
+        "name": "Leger Fernandez",
+        "party": "D",
+        "state": "NM"
+      },
+      "L000397": {
+        "choice": "Not Voting",
+        "id": "L000397",
+        "name": "Lofgren",
+        "party": "D",
+        "state": "CA"
+      },
+      "L000491": {
+        "choice": "Yea",
+        "id": "L000491",
+        "name": "Lucas",
+        "party": "R",
+        "state": "OK"
+      },
+      "L000557": {
+        "choice": "Nay",
+        "id": "L000557",
+        "name": "Larson (CT)",
+        "party": "D",
+        "state": "CT"
+      },
+      "L000560": {
+        "choice": "Nay",
+        "id": "L000560",
+        "name": "Larsen (WA)",
+        "party": "D",
+        "state": "WA"
+      },
+      "L000562": {
+        "choice": "Nay",
+        "id": "L000562",
+        "name": "Lynch",
+        "party": "D",
+        "state": "MA"
+      },
+      "L000566": {
+        "choice": "Yea",
+        "id": "L000566",
+        "name": "Latta",
+        "party": "R",
+        "state": "OH"
+      },
+      "L000582": {
+        "choice": "Nay",
+        "id": "L000582",
+        "name": "Lieu",
+        "party": "D",
+        "state": "CA"
+      },
+      "L000583": {
+        "choice": "Yea",
+        "id": "L000583",
+        "name": "Loudermilk",
+        "party": "R",
+        "state": "GA"
+      },
+      "L000585": {
+        "choice": "Yea",
+        "id": "L000585",
+        "name": "LaHood",
+        "party": "R",
+        "state": "IL"
+      },
+      "L000590": {
+        "choice": "Nay",
+        "id": "L000590",
+        "name": "Lee (NV)",
+        "party": "D",
+        "state": "NV"
+      },
+      "L000593": {
+        "choice": "Nay",
+        "id": "L000593",
+        "name": "Levin",
+        "party": "D",
+        "state": "CA"
+      },
+      "L000595": {
+        "choice": "Yea",
+        "id": "L000595",
+        "name": "Letlow",
+        "party": "R",
+        "state": "LA"
+      },
+      "L000596": {
+        "choice": "Not Voting",
+        "id": "L000596",
+        "name": "Luna",
+        "party": "R",
+        "state": "FL"
+      },
+      "L000597": {
+        "choice": "Yea",
+        "id": "L000597",
+        "name": "Lee (FL)",
+        "party": "R",
+        "state": "FL"
+      },
+      "L000598": {
+        "choice": "Nay",
+        "id": "L000598",
+        "name": "LaLota",
+        "party": "R",
+        "state": "NY"
+      },
+      "L000599": {
+        "choice": "Yea",
+        "id": "L000599",
+        "name": "Lawler",
+        "party": "R",
+        "state": "NY"
+      },
+      "L000600": {
+        "choice": "Not Voting",
+        "id": "L000600",
+        "name": "Langworthy",
+        "party": "R",
+        "state": "NY"
+      },
+      "L000601": {
+        "choice": "Not Voting",
+        "id": "L000601",
+        "name": "Landsman",
+        "party": "D",
+        "state": "OH"
+      },
+      "L000602": {
+        "choice": "Nay",
+        "id": "L000602",
+        "name": "Lee (PA)",
+        "party": "D",
+        "state": "PA"
+      },
+      "L000603": {
+        "choice": "Yea",
+        "id": "L000603",
+        "name": "Luttrell",
+        "party": "R",
+        "state": "TX"
+      },
+      "L000606": {
+        "choice": "Nay",
+        "id": "L000606",
+        "name": "Latimer",
+        "party": "D",
+        "state": "NY"
+      },
+      "L000607": {
+        "choice": "Nay",
+        "id": "L000607",
+        "name": "Liccardo",
+        "party": "D",
+        "state": "CA"
+      },
+      "M000194": {
+        "choice": "Not Voting",
+        "id": "M000194",
+        "name": "Mace",
+        "party": "R",
+        "state": "SC"
+      },
+      "M000312": {
+        "choice": "Nay",
+        "id": "M000312",
+        "name": "McGovern",
+        "party": "D",
+        "state": "MA"
+      },
+      "M000317": {
+        "choice": "Yea",
+        "id": "M000317",
+        "name": "Malliotakis",
+        "party": "R",
+        "state": "NY"
+      },
+      "M000687": {
+        "choice": "Not Voting",
+        "id": "M000687",
+        "name": "Mfume",
+        "party": "D",
+        "state": "MD"
+      },
+      "M000871": {
+        "choice": "Yea",
+        "id": "M000871",
+        "name": "Mann",
+        "party": "R",
+        "state": "KS"
+      },
+      "M001136": {
+        "choice": "Not Voting",
+        "id": "M001136",
+        "name": "McClain",
+        "party": "R",
+        "state": "MI"
+      },
+      "M001137": {
+        "choice": "Nay",
+        "id": "M001137",
+        "name": "Meeks",
+        "party": "D",
+        "state": "NY"
+      },
+      "M001143": {
+        "choice": "Nay",
+        "id": "M001143",
+        "name": "McCollum",
+        "party": "D",
+        "state": "MN"
+      },
+      "M001157": {
+        "choice": "Yea",
+        "id": "M001157",
+        "name": "McCaul",
+        "party": "R",
+        "state": "TX"
+      },
+      "M001160": {
+        "choice": "Nay",
+        "id": "M001160",
+        "name": "Moore (WI)",
+        "party": "D",
+        "state": "WI"
+      },
+      "M001163": {
+        "choice": "Not Voting",
+        "id": "M001163",
+        "name": "Matsui",
+        "party": "D",
+        "state": "CA"
+      },
+      "M001177": {
+        "choice": "Not Voting",
+        "id": "M001177",
+        "name": "McClintock",
+        "party": "R",
+        "state": "CA"
+      },
+      "M001184": {
+        "choice": "Not Voting",
+        "id": "M001184",
+        "name": "Massie",
+        "party": "R",
+        "state": "KY"
+      },
+      "M001188": {
+        "choice": "Nay",
+        "id": "M001188",
+        "name": "Meng",
+        "party": "D",
+        "state": "NY"
+      },
+      "M001194": {
+        "choice": "Yea",
+        "id": "M001194",
+        "name": "Moolenaar",
+        "party": "R",
+        "state": "MI"
+      },
+      "M001196": {
+        "choice": "Nay",
+        "id": "M001196",
+        "name": "Moulton",
+        "party": "D",
+        "state": "MA"
+      },
+      "M001199": {
+        "choice": "Yea",
+        "id": "M001199",
+        "name": "Mast",
+        "party": "R",
+        "state": "FL"
+      },
+      "M001204": {
+        "choice": "Yea",
+        "id": "M001204",
+        "name": "Meuser",
+        "party": "R",
+        "state": "PA"
+      },
+      "M001205": {
+        "choice": "Not Voting",
+        "id": "M001205",
+        "name": "Miller (WV)",
+        "party": "R",
+        "state": "WV"
+      },
+      "M001206": {
+        "choice": "Nay",
+        "id": "M001206",
+        "name": "Morelle",
+        "party": "D",
+        "state": "NY"
+      },
+      "M001208": {
+        "choice": "Nay",
+        "id": "M001208",
+        "name": "McBath",
+        "party": "D",
+        "state": "GA"
+      },
+      "M001210": {
+        "choice": "Not Voting",
+        "id": "M001210",
+        "name": "Murphy",
+        "party": "R",
+        "state": "NC"
+      },
+      "M001211": {
+        "choice": "Yea",
+        "id": "M001211",
+        "name": "Miller (IL)",
+        "party": "R",
+        "state": "IL"
+      },
+      "M001212": {
+        "choice": "Yea",
+        "id": "M001212",
+        "name": "Moore (AL)",
+        "party": "R",
+        "state": "AL"
+      },
+      "M001213": {
+        "choice": "Yea",
+        "id": "M001213",
+        "name": "Moore (UT)",
+        "party": "R",
+        "state": "UT"
+      },
+      "M001214": {
+        "choice": "Nay",
+        "id": "M001214",
+        "name": "Mrvan",
+        "party": "D",
+        "state": "IN"
+      },
+      "M001215": {
+        "choice": "Not Voting",
+        "id": "M001215",
+        "name": "Miller-Meeks",
+        "party": "R",
+        "state": "IA"
+      },
+      "M001216": {
+        "choice": "Yea",
+        "id": "M001216",
+        "name": "Mills",
+        "party": "R",
+        "state": "FL"
+      },
+      "M001217": {
+        "choice": "Nay",
+        "id": "M001217",
+        "name": "Moskowitz",
+        "party": "D",
+        "state": "FL"
+      },
+      "M001218": {
+        "choice": "Yea",
+        "id": "M001218",
+        "name": "McCormick",
+        "party": "R",
+        "state": "GA"
+      },
+      "M001220": {
+        "choice": "Nay",
+        "id": "M001220",
+        "name": "McGarvey",
+        "party": "D",
+        "state": "KY"
+      },
+      "M001222": {
+        "choice": "Not Voting",
+        "id": "M001222",
+        "name": "Miller (OH)",
+        "party": "R",
+        "state": "OH"
+      },
+      "M001223": {
+        "choice": "Nay",
+        "id": "M001223",
+        "name": "Magaziner",
+        "party": "D",
+        "state": "RI"
+      },
+      "M001224": {
+        "choice": "Yea",
+        "id": "M001224",
+        "name": "Moran",
+        "party": "R",
+        "state": "TX"
+      },
+      "M001225": {
+        "choice": "Not Voting",
+        "id": "M001225",
+        "name": "Mullin",
+        "party": "D",
+        "state": "CA"
+      },
+      "M001226": {
+        "choice": "Nay",
+        "id": "M001226",
+        "name": "Menendez",
+        "party": "D",
+        "state": "NJ"
+      },
+      "M001227": {
+        "choice": "Nay",
+        "id": "M001227",
+        "name": "McClellan",
+        "party": "D",
+        "state": "VA"
+      },
+      "M001228": {
+        "choice": "Yea",
+        "id": "M001228",
+        "name": "Maloy",
+        "party": "R",
+        "state": "UT"
+      },
+      "M001229": {
+        "choice": "Nay",
+        "id": "M001229",
+        "name": "McIver",
+        "party": "D",
+        "state": "NJ"
+      },
+      "M001230": {
+        "choice": "Yea",
+        "id": "M001230",
+        "name": "Mackenzie",
+        "party": "R",
+        "state": "PA"
+      },
+      "M001231": {
+        "choice": "Nay",
+        "id": "M001231",
+        "name": "Mannion",
+        "party": "D",
+        "state": "NY"
+      },
+      "M001232": {
+        "choice": "Nay",
+        "id": "M001232",
+        "name": "McClain Delaney",
+        "party": "D",
+        "state": "MD"
+      },
+      "M001233": {
+        "choice": "Yea",
+        "id": "M001233",
+        "name": "Messmer",
+        "party": "R",
+        "state": "IN"
+      },
+      "M001234": {
+        "choice": "Nay",
+        "id": "M001234",
+        "name": "Morrison",
+        "party": "D",
+        "state": "MN"
+      },
+      "M001235": {
+        "choice": "Yea",
+        "id": "M001235",
+        "name": "Moore (WV)",
+        "party": "R",
+        "state": "WV"
+      },
+      "M001236": {
+        "choice": "Yea",
+        "id": "M001236",
+        "name": "Moore (NC)",
+        "party": "R",
+        "state": "NC"
+      },
+      "M001237": {
+        "choice": "Nay",
+        "id": "M001237",
+        "name": "McDonald Rivet",
+        "party": "D",
+        "state": "MI"
+      },
+      "M001238": {
+        "choice": "Nay",
+        "id": "M001238",
+        "name": "McBride",
+        "party": "D",
+        "state": "DE"
+      },
+      "M001239": {
+        "choice": "Yea",
+        "id": "M001239",
+        "name": "McGuire",
+        "party": "R",
+        "state": "VA"
+      },
+      "M001240": {
+        "choice": "Yea",
+        "id": "M001240",
+        "name": "McDowell",
+        "party": "R",
+        "state": "NC"
+      },
+      "M001241": {
+        "choice": "Nay",
+        "id": "M001241",
+        "name": "Min",
+        "party": "D",
+        "state": "CA"
+      },
+      "M001245": {
+        "choice": "Nay",
+        "id": "M001245",
+        "name": "Menefee",
+        "party": "D",
+        "state": "TX"
+      },
+      "M001246": {
+        "choice": "Nay",
+        "id": "M001246",
+        "name": "Mejia",
+        "party": "D",
+        "state": "NJ"
+      },
+      "N000002": {
+        "choice": "Nay",
+        "id": "N000002",
+        "name": "Nadler",
+        "party": "D",
+        "state": "NY"
+      },
+      "N000015": {
+        "choice": "Nay",
+        "id": "N000015",
+        "name": "Neal",
+        "party": "D",
+        "state": "MA"
+      },
+      "N000026": {
+        "choice": "Yea",
+        "id": "N000026",
+        "name": "Nehls",
+        "party": "R",
+        "state": "TX"
+      },
+      "N000188": {
+        "choice": "Not Voting",
+        "id": "N000188",
+        "name": "Norcross",
+        "party": "D",
+        "state": "NJ"
+      },
+      "N000189": {
+        "choice": "Not Voting",
+        "id": "N000189",
+        "name": "Newhouse",
+        "party": "R",
+        "state": "WA"
+      },
+      "N000190": {
+        "choice": "Not Voting",
+        "id": "N000190",
+        "name": "Norman",
+        "party": "R",
+        "state": "SC"
+      },
+      "N000191": {
+        "choice": "Nay",
+        "id": "N000191",
+        "name": "Neguse",
+        "party": "D",
+        "state": "CO"
+      },
+      "N000193": {
+        "choice": "Yea",
+        "id": "N000193",
+        "name": "Nunn (IA)",
+        "party": "R",
+        "state": "IA"
+      },
+      "O000019": {
+        "choice": "Not Voting",
+        "id": "O000019",
+        "name": "Obernolte",
+        "party": "R",
+        "state": "CA"
+      },
+      "O000086": {
+        "choice": "Yea",
+        "id": "O000086",
+        "name": "Owens",
+        "party": "R",
+        "state": "UT"
+      },
+      "O000172": {
+        "choice": "Nay",
+        "id": "O000172",
+        "name": "Ocasio-Cortez",
+        "party": "D",
+        "state": "NY"
+      },
+      "O000173": {
+        "choice": "Nay",
+        "id": "O000173",
+        "name": "Omar",
+        "party": "D",
+        "state": "MN"
+      },
+      "O000175": {
+        "choice": "Yea",
+        "id": "O000175",
+        "name": "Ogles",
+        "party": "R",
+        "state": "TN"
+      },
+      "O000176": {
+        "choice": "Nay",
+        "id": "O000176",
+        "name": "Olszewski",
+        "party": "D",
+        "state": "MD"
+      },
+      "O000177": {
+        "choice": "Not Voting",
+        "id": "O000177",
+        "name": "Onder",
+        "party": "R",
+        "state": "MO"
+      },
+      "P000034": {
+        "choice": "Nay",
+        "id": "P000034",
+        "name": "Pallone",
+        "party": "D",
+        "state": "NJ"
+      },
+      "P000048": {
+        "choice": "Not Voting",
+        "id": "P000048",
+        "name": "Pfluger",
+        "party": "R",
+        "state": "TX"
+      },
+      "P000197": {
+        "choice": "Not Voting",
+        "id": "P000197",
+        "name": "Pelosi",
+        "party": "D",
+        "state": "CA"
+      },
+      "P000597": {
+        "choice": "Nay",
+        "id": "P000597",
+        "name": "Pingree",
+        "party": "D",
+        "state": "ME"
+      },
+      "P000605": {
+        "choice": "Not Voting",
+        "id": "P000605",
+        "name": "Perry",
+        "party": "R",
+        "state": "PA"
+      },
+      "P000607": {
+        "choice": "Nay",
+        "id": "P000607",
+        "name": "Pocan",
+        "party": "D",
+        "state": "WI"
+      },
+      "P000608": {
+        "choice": "Nay",
+        "id": "P000608",
+        "name": "Peters",
+        "party": "D",
+        "state": "CA"
+      },
+      "P000609": {
+        "choice": "Yea",
+        "id": "P000609",
+        "name": "Palmer",
+        "party": "R",
+        "state": "AL"
+      },
+      "P000613": {
+        "choice": "Nay",
+        "id": "P000613",
+        "name": "Panetta",
+        "party": "D",
+        "state": "CA"
+      },
+      "P000614": {
+        "choice": "Nay",
+        "id": "P000614",
+        "name": "Pappas",
+        "party": "D",
+        "state": "NH"
+      },
+      "P000617": {
+        "choice": "Nay",
+        "id": "P000617",
+        "name": "Pressley",
+        "party": "D",
+        "state": "MA"
+      },
+      "P000620": {
+        "choice": "Nay",
+        "id": "P000620",
+        "name": "Pettersen",
+        "party": "D",
+        "state": "CO"
+      },
+      "P000621": {
+        "choice": "Nay",
+        "id": "P000621",
+        "name": "Pou",
+        "party": "D",
+        "state": "NJ"
+      },
+      "P000622": {
+        "choice": "Yea",
+        "id": "P000622",
+        "name": "Patronis",
+        "party": "R",
+        "state": "FL"
+      },
+      "Q000023": {
+        "choice": "Nay",
+        "id": "Q000023",
+        "name": "Quigley",
+        "party": "D",
+        "state": "IL"
+      },
+      "R000305": {
+        "choice": "Nay",
+        "id": "R000305",
+        "name": "Ross",
+        "party": "D",
+        "state": "NC"
+      },
+      "R000395": {
+        "choice": "Not Voting",
+        "id": "R000395",
+        "name": "Rogers (KY)",
+        "party": "R",
+        "state": "KY"
+      },
+      "R000575": {
+        "choice": "Yea",
+        "id": "R000575",
+        "name": "Rogers (AL)",
+        "party": "R",
+        "state": "AL"
+      },
+      "R000579": {
+        "choice": "Nay",
+        "id": "R000579",
+        "name": "Ryan",
+        "party": "D",
+        "state": "NY"
+      },
+      "R000599": {
+        "choice": "Not Voting",
+        "id": "R000599",
+        "name": "Ruiz",
+        "party": "D",
+        "state": "CA"
+      },
+      "R000603": {
+        "choice": "Yea",
+        "id": "R000603",
+        "name": "Rouzer",
+        "party": "R",
+        "state": "NC"
+      },
+      "R000606": {
+        "choice": "Nay",
+        "id": "R000606",
+        "name": "Raskin",
+        "party": "D",
+        "state": "MD"
+      },
+      "R000609": {
+        "choice": "Yea",
+        "id": "R000609",
+        "name": "Rutherford",
+        "party": "R",
+        "state": "FL"
+      },
+      "R000610": {
+        "choice": "Not Voting",
+        "id": "R000610",
+        "name": "Reschenthaler",
+        "party": "R",
+        "state": "PA"
+      },
+      "R000612": {
+        "choice": "Yea",
+        "id": "R000612",
+        "name": "Rose",
+        "party": "R",
+        "state": "TN"
+      },
+      "R000614": {
+        "choice": "Not Voting",
+        "id": "R000614",
+        "name": "Roy",
+        "party": "R",
+        "state": "TX"
+      },
+      "R000617": {
+        "choice": "Not Voting",
+        "id": "R000617",
+        "name": "Ramirez",
+        "party": "D",
+        "state": "IL"
+      },
+      "R000619": {
+        "choice": "Yea",
+        "id": "R000619",
+        "name": "Rulli",
+        "party": "R",
+        "state": "OH"
+      },
+      "R000620": {
+        "choice": "Nay",
+        "id": "R000620",
+        "name": "Rivas",
+        "party": "D",
+        "state": "CA"
+      },
+      "R000621": {
+        "choice": "Not Voting",
+        "id": "R000621",
+        "name": "Randall",
+        "party": "D",
+        "state": "WA"
+      },
+      "R000622": {
+        "choice": "Nay",
+        "id": "R000622",
+        "name": "Riley (NY)",
+        "party": "D",
+        "state": "NY"
+      },
+      "S000168": {
+        "choice": "Not Voting",
+        "id": "S000168",
+        "name": "Salazar",
+        "party": "R",
+        "state": "FL"
+      },
+      "S000185": {
+        "choice": "Nay",
+        "id": "S000185",
+        "name": "Scott (VA)",
+        "party": "D",
+        "state": "VA"
+      },
+      "S000250": {
+        "choice": "Yea",
+        "id": "S000250",
+        "name": "Sessions",
+        "party": "R",
+        "state": "TX"
+      },
+      "S000344": {
+        "choice": "Nay",
+        "id": "S000344",
+        "name": "Sherman",
+        "party": "D",
+        "state": "CA"
+      },
+      "S000510": {
+        "choice": "Not Voting",
+        "id": "S000510",
+        "name": "Smith (WA)",
+        "party": "D",
+        "state": "WA"
+      },
+      "S000522": {
+        "choice": "Yea",
+        "id": "S000522",
+        "name": "Smith (NJ)",
+        "party": "R",
+        "state": "NJ"
+      },
+      "S000929": {
+        "choice": "Yea",
+        "id": "S000929",
+        "name": "Spartz",
+        "party": "R",
+        "state": "IN"
+      },
+      "S001145": {
+        "choice": "Not Voting",
+        "id": "S001145",
+        "name": "Schakowsky",
+        "party": "D",
+        "state": "IL"
+      },
+      "S001148": {
+        "choice": "Yea",
+        "id": "S001148",
+        "name": "Simpson",
+        "party": "R",
+        "state": "ID"
+      },
+      "S001156": {
+        "choice": "Nay",
+        "id": "S001156",
+        "name": "Sánchez",
+        "party": "D",
+        "state": "CA"
+      },
+      "S001159": {
+        "choice": "Not Voting",
+        "id": "S001159",
+        "name": "Strickland",
+        "party": "D",
+        "state": "WA"
+      },
+      "S001172": {
+        "choice": "Yea",
+        "id": "S001172",
+        "name": "Smith (NE)",
+        "party": "R",
+        "state": "NE"
+      },
+      "S001176": {
+        "choice": "Yea",
+        "id": "S001176",
+        "name": "Scalise",
+        "party": "R",
+        "state": "LA"
+      },
+      "S001183": {
+        "choice": "Yea",
+        "id": "S001183",
+        "name": "Schweikert",
+        "party": "R",
+        "state": "AZ"
+      },
+      "S001185": {
+        "choice": "Not Voting",
+        "id": "S001185",
+        "name": "Sewell",
+        "party": "D",
+        "state": "AL"
+      },
+      "S001188": {
+        "choice": "Yea",
+        "id": "S001188",
+        "name": "Stutzman",
+        "party": "R",
+        "state": "IN"
+      },
+      "S001189": {
+        "choice": "Yea",
+        "id": "S001189",
+        "name": "Scott, Austin",
+        "party": "R",
+        "state": "GA"
+      },
+      "S001190": {
+        "choice": "Nay",
+        "id": "S001190",
+        "name": "Schneider",
+        "party": "D",
+        "state": "IL"
+      },
+      "S001195": {
+        "choice": "Yea",
+        "id": "S001195",
+        "name": "Smith (MO)",
+        "party": "R",
+        "state": "MO"
+      },
+      "S001196": {
+        "choice": "Not Voting",
+        "id": "S001196",
+        "name": "Stefanik",
+        "party": "R",
+        "state": "NY"
+      },
+      "S001199": {
+        "choice": "Yea",
+        "id": "S001199",
+        "name": "Smucker",
+        "party": "R",
+        "state": "PA"
+      },
+      "S001200": {
+        "choice": "Nay",
+        "id": "S001200",
+        "name": "Soto",
+        "party": "D",
+        "state": "FL"
+      },
+      "S001201": {
+        "choice": "Nay",
+        "id": "S001201",
+        "name": "Suozzi",
+        "party": "D",
+        "state": "NY"
+      },
+      "S001205": {
+        "choice": "Nay",
+        "id": "S001205",
+        "name": "Scanlon",
+        "party": "D",
+        "state": "PA"
+      },
+      "S001211": {
+        "choice": "Nay",
+        "id": "S001211",
+        "name": "Stanton",
+        "party": "D",
+        "state": "AZ"
+      },
+      "S001212": {
+        "choice": "Yea",
+        "id": "S001212",
+        "name": "Stauber",
+        "party": "R",
+        "state": "MN"
+      },
+      "S001213": {
+        "choice": "Yea",
+        "id": "S001213",
+        "name": "Steil",
+        "party": "R",
+        "state": "WI"
+      },
+      "S001214": {
+        "choice": "Not Voting",
+        "id": "S001214",
+        "name": "Steube",
+        "party": "R",
+        "state": "FL"
+      },
+      "S001215": {
+        "choice": "Not Voting",
+        "id": "S001215",
+        "name": "Stevens",
+        "party": "D",
+        "state": "MI"
+      },
+      "S001216": {
+        "choice": "Not Voting",
+        "id": "S001216",
+        "name": "Schrier",
+        "party": "D",
+        "state": "WA"
+      },
+      "S001218": {
+        "choice": "Nay",
+        "id": "S001218",
+        "name": "Stansbury",
+        "party": "D",
+        "state": "NM"
+      },
+      "S001220": {
+        "choice": "Yea",
+        "id": "S001220",
+        "name": "Strong",
+        "party": "R",
+        "state": "AL"
+      },
+      "S001221": {
+        "choice": "Nay",
+        "id": "S001221",
+        "name": "Scholten",
+        "party": "D",
+        "state": "MI"
+      },
+      "S001223": {
+        "choice": "Not Voting",
+        "id": "S001223",
+        "name": "Sykes",
+        "party": "D",
+        "state": "OH"
+      },
+      "S001224": {
+        "choice": "Nay",
+        "id": "S001224",
+        "name": "Self",
+        "party": "R",
+        "state": "TX"
+      },
+      "S001225": {
+        "choice": "Nay",
+        "id": "S001225",
+        "name": "Sorensen",
+        "party": "D",
+        "state": "IL"
+      },
+      "S001226": {
+        "choice": "Nay",
+        "id": "S001226",
+        "name": "Salinas",
+        "party": "D",
+        "state": "OR"
+      },
+      "S001228": {
+        "choice": "Yea",
+        "id": "S001228",
+        "name": "Schmidt",
+        "party": "R",
+        "state": "KS"
+      },
+      "S001229": {
+        "choice": "Yea",
+        "id": "S001229",
+        "name": "Shreve",
+        "party": "R",
+        "state": "IN"
+      },
+      "S001230": {
+        "choice": "Nay",
+        "id": "S001230",
+        "name": "Subramanyam",
+        "party": "D",
+        "state": "VA"
+      },
+      "S001231": {
+        "choice": "Nay",
+        "id": "S001231",
+        "name": "Simon",
+        "party": "D",
+        "state": "CA"
+      },
+      "T000165": {
+        "choice": "Yea",
+        "id": "T000165",
+        "name": "Tiffany",
+        "party": "R",
+        "state": "WI"
+      },
+      "T000193": {
+        "choice": "Nay",
+        "id": "T000193",
+        "name": "Thompson (MS)",
+        "party": "D",
+        "state": "MS"
+      },
+      "T000460": {
+        "choice": "Nay",
+        "id": "T000460",
+        "name": "Thompson (CA)",
+        "party": "D",
+        "state": "CA"
+      },
+      "T000463": {
+        "choice": "Yea",
+        "id": "T000463",
+        "name": "Turner (OH)",
+        "party": "R",
+        "state": "OH"
+      },
+      "T000467": {
+        "choice": "Yea",
+        "id": "T000467",
+        "name": "Thompson (PA)",
+        "party": "R",
+        "state": "PA"
+      },
+      "T000468": {
+        "choice": "Nay",
+        "id": "T000468",
+        "name": "Titus",
+        "party": "D",
+        "state": "NV"
+      },
+      "T000469": {
+        "choice": "Nay",
+        "id": "T000469",
+        "name": "Tonko",
+        "party": "D",
+        "state": "NY"
+      },
+      "T000472": {
+        "choice": "Nay",
+        "id": "T000472",
+        "name": "Takano",
+        "party": "D",
+        "state": "CA"
+      },
+      "T000474": {
+        "choice": "Nay",
+        "id": "T000474",
+        "name": "Torres (CA)",
+        "party": "D",
+        "state": "CA"
+      },
+      "T000478": {
+        "choice": "Yea",
+        "id": "T000478",
+        "name": "Tenney",
+        "party": "R",
+        "state": "NY"
+      },
+      "T000480": {
+        "choice": "Not Voting",
+        "id": "T000480",
+        "name": "Timmons",
+        "party": "R",
+        "state": "SC"
+      },
+      "T000481": {
+        "choice": "Not Voting",
+        "id": "T000481",
+        "name": "Tlaib",
+        "party": "D",
+        "state": "MI"
+      },
+      "T000482": {
+        "choice": "Nay",
+        "id": "T000482",
+        "name": "Trahan",
+        "party": "D",
+        "state": "MA"
+      },
+      "T000486": {
+        "choice": "Nay",
+        "id": "T000486",
+        "name": "Torres (NY)",
+        "party": "D",
+        "state": "NY"
+      },
+      "T000487": {
+        "choice": "Nay",
+        "id": "T000487",
+        "name": "Tokuda",
+        "party": "D",
+        "state": "HI"
+      },
+      "T000488": {
+        "choice": "Nay",
+        "id": "T000488",
+        "name": "Thanedar",
+        "party": "D",
+        "state": "MI"
+      },
+      "T000490": {
+        "choice": "Yea",
+        "id": "T000490",
+        "name": "Taylor",
+        "party": "R",
+        "state": "OH"
+      },
+      "T000491": {
+        "choice": "Nay",
+        "id": "T000491",
+        "name": "Tran",
+        "party": "D",
+        "state": "CA"
+      },
+      "T000493": {
+        "choice": "Yea",
+        "id": "T000493",
+        "name": "Tedford",
+        "party": "R",
+        "state": "OK"
+      },
+      "U000040": {
+        "choice": "Nay",
+        "id": "U000040",
+        "name": "Underwood",
+        "party": "D",
+        "state": "IL"
+      },
+      "V000081": {
+        "choice": "Not Voting",
+        "id": "V000081",
+        "name": "Velázquez",
+        "party": "D",
+        "state": "NY"
+      },
+      "V000129": {
+        "choice": "Nay",
+        "id": "V000129",
+        "name": "Valadao",
+        "party": "R",
+        "state": "CA"
+      },
+      "V000130": {
+        "choice": "Not Voting",
+        "id": "V000130",
+        "name": "Vargas",
+        "party": "D",
+        "state": "CA"
+      },
+      "V000131": {
+        "choice": "Not Voting",
+        "id": "V000131",
+        "name": "Veasey",
+        "party": "D",
+        "state": "TX"
+      },
+      "V000133": {
+        "choice": "Yea",
+        "id": "V000133",
+        "name": "Van Drew",
+        "party": "R",
+        "state": "NJ"
+      },
+      "V000134": {
+        "choice": "Yea",
+        "id": "V000134",
+        "name": "Van Duyne",
+        "party": "R",
+        "state": "TX"
+      },
+      "V000135": {
+        "choice": "Yea",
+        "id": "V000135",
+        "name": "Van Orden",
+        "party": "R",
+        "state": "WI"
+      },
+      "V000136": {
+        "choice": "Nay",
+        "id": "V000136",
+        "name": "Vasquez",
+        "party": "D",
+        "state": "NM"
+      },
+      "V000138": {
+        "choice": "Nay",
+        "id": "V000138",
+        "name": "Vindman",
+        "party": "D",
+        "state": "VA"
+      },
+      "V000139": {
+        "choice": "Yea",
+        "id": "V000139",
+        "name": "Van Epps",
+        "party": "R",
+        "state": "TN"
+      },
+      "W000187": {
+        "choice": "Not Voting",
+        "id": "W000187",
+        "name": "Waters",
+        "party": "D",
+        "state": "CA"
+      },
+      "W000788": {
+        "choice": "Nay",
+        "id": "W000788",
+        "name": "Williams (GA)",
+        "party": "D",
+        "state": "GA"
+      },
+      "W000795": {
+        "choice": "Yea",
+        "id": "W000795",
+        "name": "Wilson (SC)",
+        "party": "R",
+        "state": "SC"
+      },
+      "W000797": {
+        "choice": "Nay",
+        "id": "W000797",
+        "name": "Wasserman Schultz",
+        "party": "D",
+        "state": "FL"
+      },
+      "W000798": {
+        "choice": "Yea",
+        "id": "W000798",
+        "name": "Walberg",
+        "party": "R",
+        "state": "MI"
+      },
+      "W000804": {
+        "choice": "Not Voting",
+        "id": "W000804",
+        "name": "Wittman",
+        "party": "R",
+        "state": "VA"
+      },
+      "W000806": {
+        "choice": "Not Voting",
+        "id": "W000806",
+        "name": "Webster (FL)",
+        "party": "R",
+        "state": "FL"
+      },
+      "W000808": {
+        "choice": "Nay",
+        "id": "W000808",
+        "name": "Wilson (FL)",
+        "party": "D",
+        "state": "FL"
+      },
+      "W000809": {
+        "choice": "Yea",
+        "id": "W000809",
+        "name": "Womack",
+        "party": "R",
+        "state": "AR"
+      },
+      "W000812": {
+        "choice": "Not Voting",
+        "id": "W000812",
+        "name": "Wagner",
+        "party": "R",
+        "state": "MO"
+      },
+      "W000814": {
+        "choice": "Yea",
+        "id": "W000814",
+        "name": "Weber (TX)",
+        "party": "R",
+        "state": "TX"
+      },
+      "W000816": {
+        "choice": "Yea",
+        "id": "W000816",
+        "name": "Williams (TX)",
+        "party": "R",
+        "state": "TX"
+      },
+      "W000821": {
+        "choice": "Yea",
+        "id": "W000821",
+        "name": "Westerman",
+        "party": "R",
+        "state": "AR"
+      },
+      "W000822": {
+        "choice": "Not Voting",
+        "id": "W000822",
+        "name": "Watson Coleman",
+        "party": "D",
+        "state": "NJ"
+      },
+      "W000829": {
+        "choice": "Not Voting",
+        "id": "W000829",
+        "name": "Wied",
+        "party": "R",
+        "state": "WI"
+      },
+      "W000830": {
+        "choice": "Nay",
+        "id": "W000830",
+        "name": "Whitesides",
+        "party": "D",
+        "state": "CA"
+      },
+      "W000831": {
+        "choice": "Nay",
+        "id": "W000831",
+        "name": "Walkinshaw",
+        "party": "D",
+        "state": "VA"
+      },
+      "W000832": {
+        "choice": "Nay",
+        "id": "W000832",
+        "name": "Wahab",
+        "party": "D",
+        "state": "CA"
+      },
+      "Y000067": {
+        "choice": "Yea",
+        "id": "Y000067",
+        "name": "Yakym",
+        "party": "R",
+        "state": "IN"
+      },
+      "Z000018": {
+        "choice": "Not Voting",
+        "id": "Z000018",
+        "name": "Zinke",
+        "party": "R",
+        "state": "MT"
+      }
+    },
+    "nays": 173,
+    "parties": {
+      "D": {
+        "Aye": 0,
+        "Nay": 164,
+        "Not Voting": 49,
+        "Present": 0
+      },
+      "I": {
+        "Aye": 0,
+        "Nay": 0,
+        "Not Voting": 1,
+        "Present": 0
+      },
+      "R": {
+        "Aye": 159,
+        "Nay": 9,
+        "Not Voting": 50,
+        "Present": 0
+      }
+    },
+    "present": 0,
+    "question": "On Motion to Suspend the Rules and Pass",
+    "result": "Failed",
+    "roll_number": 381,
+    "source": "https://clerk.house.gov/evs/2026/roll381.xml",
+    "status": "final",
+    "tally_label": "Official Clerk roll call",
+    "tally_source": null,
+    "time_basis": "Official Clerk roll-call time",
+    "updated_at": "2026-12-21T21:50:39+00:00",
+    "yeas": 159
+  }
+}

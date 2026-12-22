@@ -1,0 +1,24 @@
+{
+  "date_utc": "2026-12-21",
+  "schema_version": 1,
+  "votes": [
+    {
+      "chamber": "House",
+      "key": "house-2026-381",
+      "measure": "S. 2440",
+      "path": "2026-12-21/house-2026-381.json"
+    },
+    {
+      "chamber": "House",
+      "key": "house-2026-382",
+      "measure": "S. 6088",
+      "path": "2026-12-21/house-2026-382.json"
+    },
+    {
+      "chamber": "House",
+      "key": "house-2026-383",
+      "measure": "H.R. 6504",
+      "path": "2026-12-21/house-2026-383.json"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "date_utc": "2026-12-20",
+  "schema_version": 1,
+  "votes": [
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-330",
+      "measure": "PN1429-8",
+      "path": "2026-12-20/senate-119-2-330.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-331",
+      "measure": "PN937-3",
+      "path": "2026-12-20/senate-119-2-331.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-332",
+      "measure": "S. 4668",
+      "path": "2026-12-20/senate-119-2-332.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-333",
+      "measure": "S. 4668",
+      "path": "2026-12-20/senate-119-2-333.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-334",
+      "measure": "PN1425",
+      "path": "2026-12-20/senate-119-2-334.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-335",
+      "measure": "PN1427",
+      "path": "2026-12-20/senate-119-2-335.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-336",
+      "measure": "PN1479-9",
+      "path": "2026-12-20/senate-119-2-336.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-337",
+      "measure": "PN1022-24",
+      "path": "2026-12-20/senate-119-2-337.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-338",
+      "measure": "PN1429-2",
+      "path": "2026-12-20/senate-119-2-338.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-339",
+      "measure": "S. 1353",
+      "path": "2026-12-20/senate-119-2-339.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-340",
+      "measure": "S. 4784",
+      "path": "2026-12-20/senate-119-2-340.json"
+    }
+  ]
+}
