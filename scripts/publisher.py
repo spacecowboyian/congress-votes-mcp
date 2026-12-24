@@ -11,6 +11,7 @@ from pathlib import Path
 import time
 import urllib.error
 import urllib.request
+from zoneinfo import ZoneInfo
 
 from congress_votes_local.session_gate import SessionGate
 
@@ -20,7 +21,13 @@ OUT = Path.home() / ".local/state/congress-votes-publisher"
 CONFIG = Path.home() / ".config/congress-votes-mcp/publisher.env"
 VOTE_FIELDS = {"key", "chamber", "measure", "description", "question", "status", "yeas", "nays", "present", "absent", "result", "source", "final_source", "tally_source", "tally_label", "started_at", "final_at", "updated_at", "created", "duration_seconds", "time_basis", "roll_number", "members", "parties"}
 EVENT_FIELDS = {"id", "vote_key", "chamber", "kind", "text", "time", "occurred_at", "time_kind", "source", "label", "yeas", "nays", "member", "party", "state", "choice"}
-session_gate = SessionGate(lambda url: urllib.request.urlopen(url, timeout=12).read())
+def fetch_schedule(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "CongressVoteLive/0.1 (local read-only dashboard)"})
+    with urllib.request.urlopen(request, timeout=12) as response:
+        return response.read()
+
+
+session_gate = SessionGate(fetch_schedule)
 DECISION_FIELDS = {"key", "chamber", "measure", "description", "outcome", "method", "at", "source"}
 
 
@@ -48,9 +55,32 @@ def latest_time(values):
     return max(parsed)[1] if parsed else None
 
 
-def build_snapshot(state: dict) -> dict:
+def build_snapshot(state: dict, today: dt.date | None = None) -> dict:
+    today = today or dt.datetime.now(ZoneInfo("America/New_York")).date()
+    recent_start = today - dt.timedelta(days=1)
+    # D1 retains final vote history. Keep only recent votes and one latest final
+    # from each chamber in the frequently uploaded live snapshot.
+    latest_final = {}
+    for source in state.get("votes", []):
+        if source.get("status") != "final":
+            continue
+        chamber = source.get("chamber")
+        previous = latest_final.get(chamber)
+        rank = lambda v: (bool(v.get("roll_number")), int(v.get("roll_number") or 0), v.get("final_at") or "")
+        if previous is None or rank(source) > rank(previous):
+            latest_final[chamber] = source
+    latest_final_keys = {vote["key"] for vote in latest_final.values()}
     votes = []
     for source in state.get("votes", []):
+        stamp = source.get("final_at") or source.get("started_at")
+        try:
+            vote_day = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(ZoneInfo("America/New_York")).date() if stamp else None
+        except (AttributeError, ValueError):
+            vote_day = None
+        if source.get("status") == "live" and vote_day and vote_day < today:
+            continue  # An unconfirmed old caption observation is not an active vote.
+        if vote_day and vote_day < recent_start and source.get("key") not in latest_final_keys:
+            continue
         vote = select(source, VOTE_FIELDS)
         if not vote.get("key") or vote.get("chamber") not in {"House", "Senate"}:
             continue
@@ -66,8 +96,11 @@ def build_snapshot(state: dict) -> dict:
                 members[str(member_id)] = public_member
         vote["members"] = members
         votes.append(vote)
+    event_keys = {vote["key"] for vote in votes}
     events = []
     for item in state.get("events", []):
+        if item.get("vote_key") not in event_keys:
+            continue
         event = select(item, EVENT_FIELDS)
         event["source"] = public_url(event.get("source"))
         if event.get("vote_key") and event.get("kind"):
@@ -163,7 +196,12 @@ def run(once=False, dry_run=False):
         try:
             state = json.loads(STATE.read_text())
             snapshot = build_snapshot(state)
-            gate_open = session_gate.is_open("House") or session_gate.is_open("Senate")
+            house_open = session_gate.is_open("House")
+            senate_open = session_gate.is_open("Senate")
+            gate_open = house_open or senate_open
+            for name, info in snapshot["source_status"].items():
+                if (name.startswith("House") and not house_open) or (name.startswith("Senate") and not senate_open):
+                    info["status"] = "paused"
             snapshot["monitoring_status"] = "open" if gate_open else "paused"
             digest = semantic_digest(snapshot)
             active = bool(snapshot["active_votes"])

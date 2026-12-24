@@ -244,9 +244,12 @@ async function mcp(request, env) {
       case "watch_vote": {
         const votes = (snapshot?.votes || []).filter(v => (!args.chamber || v.chamber === args.chamber) && (!args.vote_key || v.key === args.vote_key));
         const vote = votes.find(v => v.status === "live") || votes[0] || null;
-        const selectedVote = vote ? publicVote(vote) : null;
-        value = { schema_version: 1, status: vote?.status === "live" ? "active" : "idle", votes: selectedVote ? [selectedVote] : [],
-          events: vote ? (snapshot?.events || []).filter(e => e.vote_key === vote.key).slice(0, 20) : [],
+        const archived = !vote && args.vote_key ? await env.DB.prepare("SELECT payload FROM vote_history WHERE vote_key = ?").bind(args.vote_key).first() : null;
+        const record = archived ? JSON.parse(archived.payload) : null;
+        if (record && args.chamber && record.vote.chamber !== args.chamber) return rpcError(body.id, -32602, "Vote does not match chamber");
+        const selectedVote = vote ? publicVote(vote) : record?.vote ? publicVote(record.vote) : null;
+        value = { schema_version: 1, status: selectedVote?.status === "live" ? "active" : "idle", votes: selectedVote ? [selectedVote] : [],
+          events: vote ? (snapshot?.events || []).filter(e => e.vote_key === vote.key).slice(0, 20) : (record?.events || []).slice(0, 20),
           freshness: freshness(snapshot), source_status: snapshot?.source_status || {}, published_at: snapshot?.published_at || null };
         break;
       }

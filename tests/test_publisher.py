@@ -6,6 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from publisher import build_snapshot, semantic_digest, should_publish  # noqa: E402
+from congress_votes_local.session_gate import SessionGate, house_open, senate_open
+import datetime as dt
 
 
 class PublisherTests(unittest.TestCase):
@@ -52,6 +54,35 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(semantic_digest(one), semantic_digest(build_snapshot(later)))
         later["sources"]["Senate webcast"]["status"] = "error"
         self.assertNotEqual(semantic_digest(one), semantic_digest(build_snapshot(later)))
+
+    def test_old_live_vote_and_history_do_not_bloat_publication(self):
+        state = copy.deepcopy(self.state)
+        state["votes"][0]["started_at"] = "2026-12-17T21:00:00Z"
+        state["votes"].extend([
+            {"key": "house-2026-1", "chamber": "House", "measure": "H.R. 1", "status": "final", "final_at": "2026-12-18T20:00:00Z"},
+            {"key": "house-2026-2", "chamber": "House", "measure": "H.R. 2", "status": "final", "final_at": "2026-12-18T21:00:00Z"},
+        ])
+        state["events"].append({"id": "e2", "vote_key": "house-2026-1", "kind": "official", "time": "2026-12-18T20:00:00Z"})
+        snapshot = build_snapshot(state, dt.date(2026, 12, 24))
+        self.assertEqual([v["key"] for v in snapshot["votes"]], ["house-2026-2"])
+        self.assertEqual(snapshot["active_votes"], [])
+        self.assertEqual(snapshot["events"], [])
+
+    def test_session_gate_recognizes_current_floor_sources(self):
+        current = dt.datetime(2026, 12, 24, 21, tzinfo=dt.timezone.utc)
+        house = "The Speaker announced that the House do now adjourn pursuant to clause 13 of Rule I. The next meeting is scheduled for 10:30 a.m. on December 28, 2026."
+        self.assertFalse(house_open(house, current))
+        schedule = '{"floorProceedings":[{"conveneYear":"2026","conveneMonth":"12","conveneDay":"28","conveneHour":"13","conveneMinutes":"00"}]}'
+        self.assertFalse(senate_open(schedule, "", current))
+
+    def test_session_gate_checks_on_first_call(self):
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            return b'{"floorProceedings":[{"conveneYear":"2026","conveneMonth":"12","conveneDay":"28","conveneHour":"13","conveneMinutes":"00"}]}' if "json" in url else b""
+        gate = SessionGate(fetch)
+        gate.is_open("Senate")
+        self.assertEqual(len(calls), 2)
 
 
 if __name__ == "__main__":

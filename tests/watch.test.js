@@ -11,7 +11,15 @@ import { dailyHtml } from "../src/generated-daily.js";
 
 function mockEnv(snapshot, history = [], fail = false) {
   return { DB: { prepare(sql) { return { bind(...values) { this.values = values; return this; },
-    async first() { if (fail) throw new Error("D1 unavailable"); return sql.includes("live_snapshot") ? snapshot ? { payload: JSON.stringify(snapshot) } : null : null; },
+    async first() {
+      if (fail) throw new Error("D1 unavailable");
+      if (sql.includes("live_snapshot")) return snapshot ? { payload: JSON.stringify(snapshot) } : null;
+      if (sql.includes("vote_history WHERE vote_key")) {
+        const record = history.find(r => r.vote.key === this.values[0]);
+        return record ? { payload: JSON.stringify({ vote: record.vote, events: record.events || [] }) } : null;
+      }
+      return null;
+    },
     async all() {
       if (fail) throw new Error("D1 unavailable");
       const [filter, limit, offset] = sql.includes("vote_date = ?") ? this.values : [null, ...this.values];
@@ -124,6 +132,14 @@ test("watch_votes metadata and one resource carry a complete multi-vote response
   renderDaily(dom.window.document, result.structuredContent, "2026-12-17", "", new Set());
   assert.equal(dom.window.document.querySelectorAll(".vote-card").length, 3);
   dom.window.close();
+});
+
+test("watch_vote retrieves an older vote from the archive after live snapshot compaction", async () => {
+  const old = vote("house-2026-379", "House", "2026-12-17T10:46:00-05:00", "final", 379);
+  const env = mockEnv(daySnapshot([]), [{ vote_date: "2026-12-17", vote: old, events: [{ vote_key: old.key, kind: "official" }] }]);
+  const result = (await rpc(env, "tools/call", { name: "watch_vote", arguments: { chamber: "House", vote_key: old.key } })).structuredContent;
+  assert.equal(result.votes[0].key, old.key);
+  assert.equal(result.events.length, 1);
 });
 
 test("watch_votes distinguishes no votes, incomplete sources, unavailable storage and unknown history", async () => {
