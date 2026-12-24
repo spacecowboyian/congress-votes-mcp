@@ -68,6 +68,14 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(snapshot["active_votes"], [])
         self.assertEqual(snapshot["events"], [])
 
+    def test_caption_ids_are_normalized_in_vote_and_events(self):
+        state = copy.deepcopy(self.state)
+        state["votes"][0]["key"] = "senate-live-stv121926-09:18:36"
+        state["events"][0]["vote_key"] = state["votes"][0]["key"]
+        snapshot = build_snapshot(state)
+        self.assertEqual(snapshot["votes"][0]["key"], "senate-live-stv121926-091836")
+        self.assertEqual(snapshot["events"][0]["vote_key"], snapshot["votes"][0]["key"])
+
     def test_session_gate_recognizes_current_floor_sources(self):
         current = dt.datetime(2026, 12, 24, 21, tzinfo=dt.timezone.utc)
         house = "The Speaker announced that the House do now adjourn pursuant to clause 13 of Rule I. The next meeting is scheduled for 10:30 a.m. on December 28, 2026."

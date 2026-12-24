@@ -7,6 +7,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import time
 import urllib.error
@@ -55,6 +56,12 @@ def latest_time(values):
     return max(parsed)[1] if parsed else None
 
 
+def public_record_key(key):
+    # Webcast captions use HH:MM:SS in local IDs; public keys cannot contain colons.
+    match = re.fullmatch(r"(senate-live-stv[0-9]+-)([0-9]{2}):([0-9]{2}):([0-9]{2})", key or "")
+    return "".join(match.groups()) if match else key
+
+
 def build_snapshot(state: dict, today: dt.date | None = None) -> dict:
     today = today or dt.datetime.now(ZoneInfo("America/New_York")).date()
     recent_start = today - dt.timedelta(days=1)
@@ -84,6 +91,7 @@ def build_snapshot(state: dict, today: dt.date | None = None) -> dict:
         vote = select(source, VOTE_FIELDS)
         if not vote.get("key") or vote.get("chamber") not in {"House", "Senate"}:
             continue
+        vote["key"] = public_record_key(vote["key"])
         vote["source"] = public_url(vote.get("source"))
         vote["final_source"] = public_url(vote.get("final_source"))
         vote["tally_source"] = public_url(vote.get("tally_source"))
@@ -99,11 +107,12 @@ def build_snapshot(state: dict, today: dt.date | None = None) -> dict:
     event_keys = {vote["key"] for vote in votes}
     events = []
     for item in state.get("events", []):
-        if item.get("vote_key") not in event_keys:
+        if public_record_key(item.get("vote_key")) not in event_keys:
             continue
         event = select(item, EVENT_FIELDS)
         event["source"] = public_url(event.get("source"))
         if event.get("vote_key") and event.get("kind"):
+            event["vote_key"] = public_record_key(event["vote_key"])
             events.append(event)
     decisions = []
     for item in state.get("decisions", []):
