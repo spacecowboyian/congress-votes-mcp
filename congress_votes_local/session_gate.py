@@ -23,7 +23,8 @@ def plain(raw: str) -> str:
 def house_open(raw: str, current: dt.datetime) -> bool:
     text = plain(raw)
     match = re.search(
-        r"The House adjourned.{0,200}?next meeting is scheduled for "
+        r"(?:The House adjourned|The Speaker announced that the House do now adjourn)"
+        r".{0,200}?next meeting is scheduled for "
         r"(\d{1,2}:\d{2}\s*[ap]\.m\.) on ([A-Z][a-z]+ \d{1,2}, \d{4})",
         text, re.I,
     )
@@ -74,7 +75,7 @@ class SessionGate:
     def is_open(self, chamber: str) -> bool:
         with self.lock:
             checked, result = self.cache.get(chamber, (0.0, True))
-            if time.monotonic() - checked < 300:
+            if chamber in self.cache and time.monotonic() - checked < 300:
                 return result
             current = dt.datetime.now(dt.timezone.utc)
             try:
