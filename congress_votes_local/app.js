@@ -26,6 +26,14 @@ function ago(iso) {
   return timeLabel(iso);
 }
 function countLabel(value) { return Number.isFinite(value) ? value : '—'; }
+function specialChoices(vote) {
+  if (!vote.choice_totals) return null;
+  const choices = Object.entries(vote.choice_totals);
+  const binary = new Set(['yea', 'yeas', 'nay', 'nays', 'aye', 'ayes', 'no', 'yes']);
+  return /\b(candidate|quorum|speaker|election|nomination|selection)\b/i.test(vote.vote_type || '') ||
+    (choices.length && !choices.some(([name]) => binary.has(name.trim().toLowerCase())))
+    ? choices : null;
+}
 function measure(vote) { return vote?.measure || 'Floor vote'; }
 function voteByKey(key) { return state?.votes?.find(v => v.key === key); }
 function timestamp(iso) { const n = Date.parse(iso || ''); return Number.isFinite(n) ? n : 0; }
@@ -121,7 +129,10 @@ function renderVotes() {
   $('voteCards').innerHTML = votes.length ? votes.map(v => {
     const stamp = v.final_at || v.started_at;
     const when = stamp ? `<div class="vote-when">${v.status === 'final' ? 'FINAL' : 'OPENED'} · ${v.time_basis?.startsWith('Estimated') ? '≈ ' : ''}${esc(timeLabel(stamp))}</div>` : '';
-    return `<button class="vote-card" data-key="${esc(v.key)}"><div class="vote-card-top"><span class="measure">${esc(measure(v))}</span><span class="tag ${v.status === 'final' ? 'final' : 'live'}">${esc(v.status === 'final' ? 'FINAL' : 'LIVE')}</span></div><h3>${esc(v.description || v.question || 'Floor roll call')}</h3><div class="question">${esc(v.question || '')}</div>${when}<div class="vote-count"><span>AYE<strong>${countLabel(v.yeas)}</strong></span><span class="nay">NAY<strong>${countLabel(v.nays)}</strong></span></div><small>${esc(v.chamber)} · ${esc(v.tally_label || 'Awaiting tally')} · ${Object.keys(v.members || {}).length} named positions</small></button>`;
+    const choices = specialChoices(v);
+    const tally = choices ? choices.map(([name, count]) => `<span>${esc(name)}<strong>${countLabel(count)}</strong></span>`).join('')
+      : `<span>AYE<strong>${countLabel(v.yeas)}</strong></span><span class="nay">NAY<strong>${countLabel(v.nays)}</strong></span>`;
+    return `<button class="vote-card" data-key="${esc(v.key)}"><div class="vote-card-top"><span class="measure">${esc(measure(v))}</span><span class="tag ${v.status === 'final' ? 'final' : 'live'}">${esc(v.status === 'final' ? 'FINAL' : 'LIVE')}</span></div><h3>${esc(v.description || v.question || 'Floor roll call')}</h3><div class="question">${esc(v.question || '')}</div>${when}<div class="vote-count">${tally}</div><small>${esc(v.chamber)} · ${esc(v.tally_label || 'Awaiting tally')} · ${Object.keys(v.members || {}).length} named positions</small></button>`;
   }).join('') : '<div class="empty-state">No roll calls today yet.</div>';
   document.querySelectorAll('.vote-card').forEach(button => button.addEventListener('click', () => openVote(button.dataset.key)));
 }
@@ -149,10 +160,11 @@ function renderDialog() {
   $('dialogDescription').textContent = vote.question || '';
   const stamp = vote.final_at || vote.started_at;
   $('dialogWhen').textContent = stamp ? `${vote.status === 'final' ? 'Final' : 'Opened'}: ${vote.time_basis?.startsWith('Estimated') ? 'approximately ' : ''}${timeLabel(stamp)}${Number.isFinite(vote.duration_seconds) ? ` · ${Math.round(vote.duration_seconds/60)} minutes` : ''}` : 'Source time unavailable';
-  const stats = [['Aye',vote.yeas],['Nay',vote.nays],['Present',vote.present],['Not voting',vote.absent]].filter(([,n]) => Number.isFinite(n));
+  const choices = specialChoices(vote);
+  const stats = (choices || [['Aye',vote.yeas],['Nay',vote.nays],['Present',vote.present],['Not voting',vote.absent]]).filter(([,n]) => Number.isFinite(n));
   $('dialogStats').innerHTML = stats.map(([name,n]) => `<div class="stat ${name === 'Nay' ? 'nay' : ''}"><span>${esc(name)}</span><b>${n}</b></div>`).join('');
   const parties = Object.entries(vote.parties || {});
-  $('dialogParties').innerHTML = parties.length ? parties.map(([p,c]) => `<span class="party-line"><strong>${esc(p)}</strong> ${c.Aye || 0} aye · ${c.Nay || 0} nay · ${c['Not Voting'] || 0} not voting</span>`).join('') : '<span>Party breakdown appears with the official roll call.</span>';
+  $('dialogParties').innerHTML = parties.length ? parties.map(([p,c]) => `<span class="party-line"><strong>${esc(p)}</strong> ${choices ? Object.entries(c).map(([name,n]) => `${esc(n)} ${esc(name)}`).join(' · ') : `${c.Aye || 0} aye · ${c.Nay || 0} nay · ${c['Not Voting'] || 0} not voting`}</span>`).join('') : '<span>Party breakdown appears with the official roll call.</span>';
   renderMembers(vote);
   const source = sourceUrl(vote.final_source || vote.source);
   $('dialogSource').href = source || '#';

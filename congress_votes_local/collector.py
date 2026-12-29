@@ -83,6 +83,19 @@ def congress_session(year: int) -> tuple[int, int]:
     return ((year - 1789) // 2 + 1, 1 if year % 2 else 2)
 
 
+def optional_count(root: ET.Element, path: str) -> int | None:
+    value = root.findtext(path)
+    if value is None or not value.strip():
+        return None
+    try:
+        count = int(value)
+    except ValueError as exc:
+        raise ValueError(f"Invalid official count at {path}") from exc
+    if count < 0:
+        raise ValueError(f"Negative official count at {path}")
+    return count
+
+
 class Paragraphs(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -860,7 +873,8 @@ def parse_house(root: ET.Element, year: int, number: int, url: str):
             or meta.findtext("session") != ("1st" if session == 1 else "2nd")):
         return False
     totals = meta.find("./vote-totals/totals-by-vote")
-    if totals is None:
+    candidate_totals = meta.findall("./vote-totals/totals-by-candidate")
+    if totals is None and not candidate_totals:
         return False
     def counts(node):
         values = [int(node.findtext(tag)) for tag in
@@ -868,10 +882,11 @@ def parse_house(root: ET.Element, year: int, number: int, url: str):
         if any(value < 0 for value in values):
             raise ValueError("Negative House count")
         return values
-    try:
-        yea, nay, present, absent = counts(totals)
-    except (TypeError, ValueError):
-        return False
+    if totals is not None:
+        try:
+            counts(totals)
+        except (TypeError, ValueError):
+            return False
     members = {}
     for node in root.findall("./vote-data/recorded-vote"):
         legislator = node.find("legislator")
@@ -880,30 +895,101 @@ def parse_house(root: ET.Element, year: int, number: int, url: str):
         member_id = legislator.attrib.get("name-id") or legislator.text or ""
         members[member_id] = {"id": member_id, "name": clean(legislator.text or ""),
                               "party": legislator.attrib.get("party", ""), "state": legislator.attrib.get("state", ""),
-                              "choice": node.findtext("vote") or "Not Voting"}
+                              "choice": node.findtext("vote") or ""}
     parties = {}
     try:
         for node in meta.findall("./vote-totals/totals-by-party"):
             party = {"Republican": "R", "Democratic": "D", "Independent": "I"}.get(node.findtext("party") or "", "?")
-            parties[party] = dict(zip(("Aye", "Nay", "Present", "Not Voting"), counts(node)))
-    except (TypeError, ValueError):
+            party_totals = {}
+            for tag, label in (("yea-total", "Aye"), ("nay-total", "Nay"),
+                               ("present-total", "Present"), ("not-voting-total", "Not Voting")):
+                count = optional_count(node, tag)
+                if count is not None:
+                    party_totals[label] = count
+                elif node.find(tag) is not None:
+                    return False
+            parties[party] = party_totals
+    except ValueError:
         return False
     key = f"house-{year}-{number}"
+    vote_type = meta.findtext("vote-type")
+    if vote_type is None:
+        vote_type = meta.findtext("vote_type")
+    vote_type = vote_type or ""
+    choice_totals = {}
+    try:
+        if totals is not None:
+            choice_labels = {"yea-total": "Yea", "nay-total": "Nay",
+                             "present-total": "Present", "not-voting-total": "Not Voting"}
+            for label_tag, label in choice_labels.items():
+                count = optional_count(totals, label_tag)
+                if count is not None:
+                    choice_totals[label] = count
+            for name in ("yeas", "nays", "present", "absent"):
+                totals_tag = {"yeas": "yea-total", "nays": "nay-total",
+                              "present": "present-total", "absent": "not-voting-total"}[name]
+                if totals.find(totals_tag) is not None and optional_count(totals, totals_tag) is None:
+                    return False
+        else:
+            for node in candidate_totals:
+                label = node.findtext("candidate")
+                count = optional_count(node, "candidate-total")
+                if not label or count is None or label in choice_totals:
+                    return False
+                choice_totals[label] = count
+    except ValueError:
+        return False
+    if not choice_totals:
+        return False
+
+    nonbinary = totals is None or vote_type.upper() == "QUORUM"
     action_time_node = meta.find("action-time")
     action_time = (action_time_node.attrib.get("time-etz") if action_time_node is not None else "") or ""
     final_at = eastern_time(meta.findtext("action-date") or "", action_time, "%d-%b-%Y %H:%M")
     if not final_at or not members:
         return False
-    store.upsert_vote(key, backfill=True, chamber="House", measure=measure_in(meta.findtext("legis-num") or "") or meta.findtext("legis-num") or "",
-                      description=meta.findtext("vote-desc") or "", question=meta.findtext("vote-question") or "",
-                      status="final", yeas=yea, nays=nay, present=present,
-                      absent=absent, result=meta.findtext("vote-result") or "",
-                      source=url, final_source=url, tally_label="Official Clerk roll call", roll_number=number,
-                      members=members, parties=parties, final_at=final_at,
-                      time_basis="Official Clerk roll-call time")
-    store.event("official", "House", key, f"House roll {number}: {yea} aye, {nay} nay", backfill=True,
-                yeas=yea, nays=nay, source=url, label="Official",
-                occurred_at=final_at, time_kind="official")
+    fields = {"chamber": "House",
+              "measure": measure_in(meta.findtext("legis-num") or "") or meta.findtext("legis-num") or "",
+              "description": meta.findtext("vote-desc") or "",
+              "question": meta.findtext("vote-question") or "", "status": "final",
+              "result": meta.findtext("vote-result") or "", "source": url, "final_source": url,
+              "tally_label": "Official Clerk roll call", "roll_number": number,
+              "members": members, "choice_totals": choice_totals,
+              "vote_type": vote_type,
+              "parties": parties, "final_at": final_at,
+              "time_basis": "Official Clerk roll-call time"}
+    clear_fields = []
+    if totals is not None:
+        for name, tag in (("present", "present-total"), ("absent", "not-voting-total")):
+            value = optional_count(totals, tag)
+            if value is not None:
+                fields[name] = value
+            else:
+                clear_fields.append(name)
+    else:
+        clear_fields.extend(("yeas", "nays", "present", "absent"))
+    yea = optional_count(totals, "yea-total") if totals is not None else None
+    nay = optional_count(totals, "nay-total") if totals is not None else None
+    if nonbinary:
+        clear_fields.extend(("yeas", "nays"))
+    if yea is not None and not nonbinary:
+        fields["yeas"] = yea
+    elif yea is None:
+        clear_fields.append("yeas")
+    if nay is not None and not nonbinary:
+        fields["nays"] = nay
+    elif nay is None:
+        clear_fields.append("nays")
+    store.upsert_vote(key, backfill=True, clear_fields=tuple(dict.fromkeys(clear_fields)), **fields)
+    event_fields = {"source": url, "label": "Official",
+                    "occurred_at": final_at, "time_kind": "official"}
+    wording = f"House roll {number} recorded"
+    if yea is not None and nay is not None and not nonbinary:
+        wording = f"House roll {number}: {yea} aye, {nay} nay"
+    if yea is not None and nay is not None and not nonbinary:
+        event_fields["yeas"] = yea
+        event_fields["nays"] = nay
+    store.event("official", "House", key, wording, backfill=True, **event_fields)
     return True
 
 

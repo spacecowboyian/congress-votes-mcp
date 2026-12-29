@@ -1,5 +1,5 @@
 import { App } from "@modelcontextprotocol/ext-apps";
-import { ruleForVote, requiredYeas } from "../src/watch.js";
+import { countIfKnown, isNonBinaryVote, ruleForVote, requiredYeas } from "../src/watch.js";
 
 const API = "https://congress-votes-mcp.congress-votes-mcp.workers.dev/v1/latest.json";
 const app = new App({ name: "Congress Votes live watch", version: "0.1.0" });
@@ -27,23 +27,55 @@ function render(snapshot) {
     element("title").textContent = "No vote available";
     element("status").textContent = "Idle";
     element("freshness").textContent = snapshot.freshness?.status || "Unavailable";
+    document.querySelector(".totals").hidden = false;
+    element("choices").hidden = true;
     return;
   }
   active = vote.status === "live";
-  const y = Number(vote.yeas) || 0, n = Number(vote.nays) || 0, cast = y + n;
+  const choiceMode = isNonBinaryVote(vote);
+  const y = countIfKnown(vote.yeas), n = countIfKnown(vote.nays);
+  const countsKnown = y !== null && n !== null;
+  const cast = countsKnown ? y + n : null;
   const rule = ruleForVote(vote), required = requiredYeas(rule, y, n);
   element("title").textContent = vote.description || vote.measure || "Floor vote";
   element("subtitle").textContent = [vote.chamber, vote.measure, vote.question].filter(Boolean).join(" · ");
   element("status").textContent = active ? "Live observation" : "Final · " + (vote.result || "Vote complete");
-  element("yeas").textContent = vote.yeas ?? "—";
-  element("nays").textContent = vote.nays ?? "—";
-  element("present").textContent = vote.present ?? "—";
-  element("threshold").textContent = rule && required != null ? `${required} yea needed · ${rule.label.toLowerCase()}` : rule ? rule.label : "Threshold not verified for this motion";
-  element("fill").style.width = cast ? `${100 * y / cast}%` : "0%";
-  element("marker").style.display = rule ? "block" : "none";
-  if (rule) element("marker").style.left = `${100 * rule.numerator / rule.denominator}%`;
-  element("meter").setAttribute("aria-label", `${y} yea and ${n} nay; ${required ?? "unknown"} yea needed`);
-  element("note").textContent = active ? "Observed tally may change. Official result follows the roll call." : "Final result from the published roll call.";
+  document.querySelector(".totals").hidden = choiceMode;
+  element("choices").hidden = !choiceMode;
+  element("choice-list").replaceChildren();
+  element("choice-bar").replaceChildren();
+  if (choiceMode) {
+    const choices = Object.entries(vote.choice_totals || {});
+    for (const [label, count] of choices) {
+      const item = document.createElement("span");
+      item.textContent = `${label}: ${count}`;
+      element("choice-list").append(item);
+      if (count > 0) {
+        const segment = document.createElement("div");
+        segment.style.flexGrow = String(count);
+        element("choice-bar").append(segment);
+      }
+    }
+    element("choice-list").textContent ||= "No choice totals reported";
+    element("choice-bar").setAttribute("aria-label", `Recorded choices: ${choices.map(([label, count]) => `${label} ${count}`).join(", ") || "no choice totals reported"}`);
+    element("threshold").textContent = `${vote.vote_type || "Non-binary"} vote · recorded choices`;
+    element("meter").hidden = true;
+    element("note").textContent = active ? "Observed choices may change. No outcome is predicted." : "Recorded choices from the published roll call. No outcome is predicted.";
+  } else {
+    element("yeas").textContent = y ?? "—";
+    element("nays").textContent = n ?? "—";
+    element("present").textContent = vote.present ?? "—";
+    element("threshold").textContent = rule
+      ? required != null ? `${required} yea needed · ${rule.label.toLowerCase()}` : countsKnown ? rule.label : `${rule.label} · tally incomplete`
+      : "Threshold not verified for this motion";
+    element("fill").style.width = cast > 0 ? `${100 * y / cast}%` : "0%";
+    element("marker").style.display = rule ? "block" : "none";
+    if (rule) element("marker").style.left = `${100 * rule.numerator / rule.denominator}%`;
+    element("meter").setAttribute("aria-label", !countsKnown ? "Yea/nay tally incomplete; threshold not calculated"
+      : `${y} yea and ${n} nay; ${required ?? "unknown"} yea needed`);
+    element("meter").hidden = !countsKnown;
+    element("note").textContent = active ? "Observed tally may change. Official result follows the roll call." : "Final result from the published roll call.";
+  }
   element("time").textContent = formatTime(vote.final_at || vote.updated_at || snapshot.observed_at);
   const freshness = snapshot.freshness || {};
   element("freshness").textContent = freshness.status === "stale" ? `Source stale · checked ${freshness.age_seconds ?? "?"}s ago` : freshness.age_seconds != null ? `Checked ${freshness.age_seconds}s ago` : "Source unavailable";
