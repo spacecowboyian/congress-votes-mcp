@@ -63,6 +63,18 @@ Pushes to `main` run tests, apply D1 migrations, deploy the Worker, and smoke te
 
 The separate `scripts/archive.py` exports only official results whose House Clerk or Senate detail XML still matches a committed snapshot/event pair in the collector's SQLite archive. The collector commits each pair and its durable publication-queue entry in one SQLite transaction, retaining the source detail receipt for each transition. The watcher debounces new queue entries, retries failures, and revalidates up to 20 known official identities every five minutes so later corrections are not missed by a new-roll cursor. It merges existing daily/root indexes and retains corrections as revisions. `--push` publishes only to the reviewable `archive/official-votes` branch; it never pushes to protected `main` and does not open or merge a PR. A failed push leaves the commit and queue entry available for retry. See `LOCAL.md` for rollout and local activation steps.
 
+### Reviewing archive catch-up
+
+The required `test` check runs on every PR, including data-only changes. It validates the complete archive and its history against the base commit, and runs the normal code checks. A data-only push does not deploy; a push containing non-data changes still deploys after tests pass. To check a candidate locally, run `ARCHIVE_BASE=<base-commit> python3 scripts/validate_archive.py data`. The base must be available locally. This is an offline consistency check, not independent verification of official results.
+
+For [PR #13](https://github.com/spacecowboyian/congress-votes-mcp/pull/13), use this order:
+
+1. Review and land the workflow/validation change through normal CI first. Do not merge or modify #13's branch without review.
+2. Compare #13 with current main and review any necessary branch update. At original head `82a3eae2a925907ee76f49aac6aeed2d01543136`, the archive has 31 records across December 17–21, 2026: 27 additions and the four existing December 17 records unchanged. Senate 119/2 roll 315 is absent. Recheck these facts against the updated candidate and main; retain every prior day and record, and review each correction and its preserved revision against the official roll call. Run the validator with the current main base and require the `test` check before normal review/merge. Do not replace historical results merely to make the check pass.
+3. Independently review and complete collector reconciliation in [#16](https://github.com/spacecowboyian/congress-votes-mcp/issues/16), including the [official Senate roll 315](https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00315.htm). Only after the collector has reconciled it, review a data-only candidate adding 315 alongside all previously archived records; validate and compare the entire archive again. Export scheduling, official gating, and atomic/retry behavior belong to [#18](https://github.com/spacecowboyian/congress-votes-mcp/issues/18), not this workflow change.
+
+These steps do not authorize a manual deployment, production changes, or bypassing review and required checks.
+
 Never commit the token, the local state, or raw caption captures. The publisher stores a local snapshot and append-only publication log at `~/.local/state/congress-votes-publisher/` before uploading. It checks the collector every 5 seconds and sends changed state immediately, including final corrections after adjournment. While a chamber is in session, it sends a heartbeat every 10 seconds for active votes or 60 seconds while idle. On adjournment it publishes a paused state once, then stops heartbeats until monitoring resumes.
 
 ## Rollback
