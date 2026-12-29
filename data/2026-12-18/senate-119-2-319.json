@@ -1,0 +1,764 @@
+{
+  "date_utc": "2026-12-18",
+  "events": [
+    {
+      "chamber": "Senate",
+      "id": 295,
+      "kind": "official",
+      "label": "Official",
+      "nays": 41,
+      "occurred_at": "2026-12-18T13:23-05:00",
+      "source": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00319.xml",
+      "text": "Official roll call 319: 49 aye, 41 nay",
+      "time": "2026-12-18T19:48:05+00:00",
+      "time_kind": "official",
+      "vote_key": "senate-119-2-319",
+      "yeas": 49
+    }
+  ],
+  "schema_version": 1,
+  "vote": {
+    "absent": 10,
+    "chamber": "Senate",
+    "created": "2026-12-18T19:33:09+00:00",
+    "description": "Joseph Patrick Falvey, of Indiana, to be United States District Judge for the Northern District of Indiana",
+    "final_at": "2026-12-18T13:23-05:00",
+    "final_source": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00319.xml",
+    "key": "senate-119-2-319",
+    "measure": "PN1429-5",
+    "members": {
+      "S153": {
+        "choice": "Yea",
+        "id": "S153",
+        "name": "Chuck Grassley",
+        "party": "R",
+        "state": "IA"
+      },
+      "S174": {
+        "choice": "Yea",
+        "id": "S174",
+        "name": "Mitch McConnell",
+        "party": "R",
+        "state": "KY"
+      },
+      "S229": {
+        "choice": "Nay",
+        "id": "S229",
+        "name": "Patty Murray",
+        "party": "D",
+        "state": "WA"
+      },
+      "S247": {
+        "choice": "Nay",
+        "id": "S247",
+        "name": "Ron Wyden",
+        "party": "D",
+        "state": "OR"
+      },
+      "S252": {
+        "choice": "Yea",
+        "id": "S252",
+        "name": "Susan Collins",
+        "party": "R",
+        "state": "ME"
+      },
+      "S253": {
+        "choice": "Nay",
+        "id": "S253",
+        "name": "Richard Durbin",
+        "party": "D",
+        "state": "IL"
+      },
+      "S259": {
+        "choice": "Nay",
+        "id": "S259",
+        "name": "John Reed",
+        "party": "D",
+        "state": "RI"
+      },
+      "S266": {
+        "choice": "Yea",
+        "id": "S266",
+        "name": "Mike Crapo",
+        "party": "R",
+        "state": "ID"
+      },
+      "S270": {
+        "choice": "Nay",
+        "id": "S270",
+        "name": "Charles Schumer",
+        "party": "D",
+        "state": "NY"
+      },
+      "S275": {
+        "choice": "Nay",
+        "id": "S275",
+        "name": "Maria Cantwell",
+        "party": "D",
+        "state": "WA"
+      },
+      "S287": {
+        "choice": "Yea",
+        "id": "S287",
+        "name": "John Cornyn",
+        "party": "R",
+        "state": "TX"
+      },
+      "S288": {
+        "choice": "Yea",
+        "id": "S288",
+        "name": "Lisa Murkowski",
+        "party": "R",
+        "state": "AK"
+      },
+      "S303": {
+        "choice": "Yea",
+        "id": "S303",
+        "name": "John Thune",
+        "party": "R",
+        "state": "SD"
+      },
+      "S307": {
+        "choice": "Nay",
+        "id": "S307",
+        "name": "Sherrod  Brown",
+        "party": "D",
+        "state": "OH"
+      },
+      "S311": {
+        "choice": "Nay",
+        "id": "S311",
+        "name": "Amy Klobuchar",
+        "party": "D",
+        "state": "MN"
+      },
+      "S313": {
+        "choice": "Nay",
+        "id": "S313",
+        "name": "Bernie Sanders",
+        "party": "I",
+        "state": "VT"
+      },
+      "S316": {
+        "choice": "Nay",
+        "id": "S316",
+        "name": "Sheldon Whitehouse",
+        "party": "D",
+        "state": "RI"
+      },
+      "S317": {
+        "choice": "Yea",
+        "id": "S317",
+        "name": "John Barrasso",
+        "party": "R",
+        "state": "WY"
+      },
+      "S318": {
+        "choice": "Yea",
+        "id": "S318",
+        "name": "Roger Wicker",
+        "party": "R",
+        "state": "MS"
+      },
+      "S322": {
+        "choice": "Nay",
+        "id": "S322",
+        "name": "Jeff Merkley",
+        "party": "D",
+        "state": "OR"
+      },
+      "S323": {
+        "choice": "Yea",
+        "id": "S323",
+        "name": "James  Risch",
+        "party": "R",
+        "state": "ID"
+      },
+      "S324": {
+        "choice": "Not Voting",
+        "id": "S324",
+        "name": "Jeanne Shaheen",
+        "party": "D",
+        "state": "NH"
+      },
+      "S327": {
+        "choice": "Not Voting",
+        "id": "S327",
+        "name": "Mark Warner",
+        "party": "D",
+        "state": "VA"
+      },
+      "S330": {
+        "choice": "Not Voting",
+        "id": "S330",
+        "name": "Michael Bennet",
+        "party": "D",
+        "state": "CO"
+      },
+      "S331": {
+        "choice": "Nay",
+        "id": "S331",
+        "name": "Kirsten Gillibrand",
+        "party": "D",
+        "state": "NY"
+      },
+      "S337": {
+        "choice": "Nay",
+        "id": "S337",
+        "name": "Christopher Coons",
+        "party": "D",
+        "state": "DE"
+      },
+      "S341": {
+        "choice": "Nay",
+        "id": "S341",
+        "name": "Richard Blumenthal",
+        "party": "D",
+        "state": "CT"
+      },
+      "S343": {
+        "choice": "Yea",
+        "id": "S343",
+        "name": "John Boozman",
+        "party": "R",
+        "state": "AR"
+      },
+      "S344": {
+        "choice": "Yea",
+        "id": "S344",
+        "name": "John Hoeven",
+        "party": "R",
+        "state": "ND"
+      },
+      "S345": {
+        "choice": "Yea",
+        "id": "S345",
+        "name": "Ron Johnson",
+        "party": "R",
+        "state": "WI"
+      },
+      "S346": {
+        "choice": "Yea",
+        "id": "S346",
+        "name": "Mike Lee",
+        "party": "R",
+        "state": "UT"
+      },
+      "S347": {
+        "choice": "Yea",
+        "id": "S347",
+        "name": "Jerry Moran",
+        "party": "R",
+        "state": "KS"
+      },
+      "S348": {
+        "choice": "Yea",
+        "id": "S348",
+        "name": "Rand Paul",
+        "party": "R",
+        "state": "KY"
+      },
+      "S353": {
+        "choice": "Nay",
+        "id": "S353",
+        "name": "Brian Schatz",
+        "party": "D",
+        "state": "HI"
+      },
+      "S354": {
+        "choice": "Nay",
+        "id": "S354",
+        "name": "Tammy Baldwin",
+        "party": "D",
+        "state": "WI"
+      },
+      "S355": {
+        "choice": "Yea",
+        "id": "S355",
+        "name": "Ted Cruz",
+        "party": "R",
+        "state": "TX"
+      },
+      "S357": {
+        "choice": "Yea",
+        "id": "S357",
+        "name": "Deb Fischer",
+        "party": "R",
+        "state": "NE"
+      },
+      "S359": {
+        "choice": "Nay",
+        "id": "S359",
+        "name": "Martin Heinrich",
+        "party": "D",
+        "state": "NM"
+      },
+      "S361": {
+        "choice": "Nay",
+        "id": "S361",
+        "name": "Mazie Hirono",
+        "party": "D",
+        "state": "HI"
+      },
+      "S362": {
+        "choice": "Nay",
+        "id": "S362",
+        "name": "Timothy Kaine",
+        "party": "D",
+        "state": "VA"
+      },
+      "S363": {
+        "choice": "Nay",
+        "id": "S363",
+        "name": "Angus King",
+        "party": "I",
+        "state": "ME"
+      },
+      "S364": {
+        "choice": "Not Voting",
+        "id": "S364",
+        "name": "Christopher Murphy",
+        "party": "D",
+        "state": "CT"
+      },
+      "S365": {
+        "choice": "Not Voting",
+        "id": "S365",
+        "name": "Tim Scott",
+        "party": "R",
+        "state": "SC"
+      },
+      "S366": {
+        "choice": "Nay",
+        "id": "S366",
+        "name": "Elizabeth Warren",
+        "party": "D",
+        "state": "MA"
+      },
+      "S369": {
+        "choice": "Nay",
+        "id": "S369",
+        "name": "Edward Markey",
+        "party": "D",
+        "state": "MA"
+      },
+      "S370": {
+        "choice": "Nay",
+        "id": "S370",
+        "name": "Cory Booker",
+        "party": "D",
+        "state": "NJ"
+      },
+      "S372": {
+        "choice": "Yea",
+        "id": "S372",
+        "name": "Shelley Capito",
+        "party": "R",
+        "state": "WV"
+      },
+      "S373": {
+        "choice": "Yea",
+        "id": "S373",
+        "name": "Bill Cassidy",
+        "party": "R",
+        "state": "LA"
+      },
+      "S374": {
+        "choice": "Yea",
+        "id": "S374",
+        "name": "Tom Cotton",
+        "party": "R",
+        "state": "AR"
+      },
+      "S375": {
+        "choice": "Yea",
+        "id": "S375",
+        "name": "Steve Daines",
+        "party": "R",
+        "state": "MT"
+      },
+      "S376": {
+        "choice": "Yea",
+        "id": "S376",
+        "name": "Joni Ernst",
+        "party": "R",
+        "state": "IA"
+      },
+      "S378": {
+        "choice": "Yea",
+        "id": "S378",
+        "name": "James Lankford",
+        "party": "R",
+        "state": "OK"
+      },
+      "S380": {
+        "choice": "Nay",
+        "id": "S380",
+        "name": "Gary Peters",
+        "party": "D",
+        "state": "MI"
+      },
+      "S381": {
+        "choice": "Yea",
+        "id": "S381",
+        "name": "Mike Rounds",
+        "party": "R",
+        "state": "SD"
+      },
+      "S383": {
+        "choice": "Yea",
+        "id": "S383",
+        "name": "Dan Sullivan",
+        "party": "R",
+        "state": "AK"
+      },
+      "S384": {
+        "choice": "Yea",
+        "id": "S384",
+        "name": "Thomas Tillis",
+        "party": "R",
+        "state": "NC"
+      },
+      "S385": {
+        "choice": "Nay",
+        "id": "S385",
+        "name": "Catherine Cortez Masto",
+        "party": "D",
+        "state": "NV"
+      },
+      "S386": {
+        "choice": "Nay",
+        "id": "S386",
+        "name": "Tammy Duckworth",
+        "party": "D",
+        "state": "IL"
+      },
+      "S388": {
+        "choice": "Nay",
+        "id": "S388",
+        "name": "Maggie Hassan",
+        "party": "D",
+        "state": "NH"
+      },
+      "S389": {
+        "choice": "Yea",
+        "id": "S389",
+        "name": "John Kennedy",
+        "party": "R",
+        "state": "LA"
+      },
+      "S390": {
+        "choice": "Not Voting",
+        "id": "S390",
+        "name": "Chris Van Hollen",
+        "party": "D",
+        "state": "MD"
+      },
+      "S391": {
+        "choice": "Yea",
+        "id": "S391",
+        "name": "Todd Young",
+        "party": "R",
+        "state": "IN"
+      },
+      "S394": {
+        "choice": "Nay",
+        "id": "S394",
+        "name": "Tina Smith",
+        "party": "D",
+        "state": "MN"
+      },
+      "S395": {
+        "choice": "Yea",
+        "id": "S395",
+        "name": "Cindy Hyde-Smith",
+        "party": "R",
+        "state": "MS"
+      },
+      "S396": {
+        "choice": "Yea",
+        "id": "S396",
+        "name": "Marsha Blackburn",
+        "party": "R",
+        "state": "TN"
+      },
+      "S398": {
+        "choice": "Yea",
+        "id": "S398",
+        "name": "Kevin Cramer",
+        "party": "R",
+        "state": "ND"
+      },
+      "S399": {
+        "choice": "Not Voting",
+        "id": "S399",
+        "name": "Josh Hawley",
+        "party": "R",
+        "state": "MO"
+      },
+      "S402": {
+        "choice": "Nay",
+        "id": "S402",
+        "name": "Jacky Rosen",
+        "party": "D",
+        "state": "NV"
+      },
+      "S404": {
+        "choice": "Yea",
+        "id": "S404",
+        "name": "Rick Scott",
+        "party": "R",
+        "state": "FL"
+      },
+      "S406": {
+        "choice": "Not Voting",
+        "id": "S406",
+        "name": "Mark Kelly",
+        "party": "D",
+        "state": "AZ"
+      },
+      "S407": {
+        "choice": "Yea",
+        "id": "S407",
+        "name": "Bill Hagerty",
+        "party": "R",
+        "state": "TN"
+      },
+      "S408": {
+        "choice": "Nay",
+        "id": "S408",
+        "name": "John Hickenlooper",
+        "party": "D",
+        "state": "CO"
+      },
+      "S409": {
+        "choice": "Nay",
+        "id": "S409",
+        "name": "Ben Lujan",
+        "party": "D",
+        "state": "NM"
+      },
+      "S410": {
+        "choice": "Yea",
+        "id": "S410",
+        "name": "Cynthia Lummis",
+        "party": "R",
+        "state": "WY"
+      },
+      "S411": {
+        "choice": "Yea",
+        "id": "S411",
+        "name": "Roger Marshall",
+        "party": "R",
+        "state": "KS"
+      },
+      "S412": {
+        "choice": "Yea",
+        "id": "S412",
+        "name": "Tommy Tuberville",
+        "party": "R",
+        "state": "AL"
+      },
+      "S413": {
+        "choice": "Nay",
+        "id": "S413",
+        "name": "Alex Padilla",
+        "party": "D",
+        "state": "CA"
+      },
+      "S414": {
+        "choice": "Nay",
+        "id": "S414",
+        "name": "Jon Ossoff",
+        "party": "D",
+        "state": "GA"
+      },
+      "S415": {
+        "choice": "Nay",
+        "id": "S415",
+        "name": "Raphael Warnock",
+        "party": "D",
+        "state": "GA"
+      },
+      "S416": {
+        "choice": "Yea",
+        "id": "S416",
+        "name": "Katie Britt",
+        "party": "R",
+        "state": "AL"
+      },
+      "S417": {
+        "choice": "Yea",
+        "id": "S417",
+        "name": "Ted Budd",
+        "party": "R",
+        "state": "NC"
+      },
+      "S418": {
+        "choice": "Not Voting",
+        "id": "S418",
+        "name": "John Fetterman",
+        "party": "D",
+        "state": "PA"
+      },
+      "S420": {
+        "choice": "Yea",
+        "id": "S420",
+        "name": "Eric  Schmitt",
+        "party": "R",
+        "state": "MO"
+      },
+      "S422": {
+        "choice": "Nay",
+        "id": "S422",
+        "name": "Peter Welch",
+        "party": "D",
+        "state": "VT"
+      },
+      "S423": {
+        "choice": "Yea",
+        "id": "S423",
+        "name": "Pete Ricketts",
+        "party": "R",
+        "state": "NE"
+      },
+      "S426": {
+        "choice": "Nay",
+        "id": "S426",
+        "name": "Andy Kim",
+        "party": "D",
+        "state": "NJ"
+      },
+      "S427": {
+        "choice": "Nay",
+        "id": "S427",
+        "name": "Adam Schiff",
+        "party": "D",
+        "state": "CA"
+      },
+      "S428": {
+        "choice": "Nay",
+        "id": "S428",
+        "name": "Angela Alsobrooks",
+        "party": "D",
+        "state": "MD"
+      },
+      "S429": {
+        "choice": "Yea",
+        "id": "S429",
+        "name": "Jim Banks",
+        "party": "R",
+        "state": "IN"
+      },
+      "S430": {
+        "choice": "Nay",
+        "id": "S430",
+        "name": "Lisa Blunt Rochester",
+        "party": "D",
+        "state": "DE"
+      },
+      "S431": {
+        "choice": "Yea",
+        "id": "S431",
+        "name": "John  Curtis",
+        "party": "R",
+        "state": "UT"
+      },
+      "S432": {
+        "choice": "Nay",
+        "id": "S432",
+        "name": "Ruben Gallego",
+        "party": "D",
+        "state": "AZ"
+      },
+      "S433": {
+        "choice": "Yea",
+        "id": "S433",
+        "name": "David McCormick",
+        "party": "R",
+        "state": "PA"
+      },
+      "S434": {
+        "choice": "Yea",
+        "id": "S434",
+        "name": "Bernie Moreno",
+        "party": "R",
+        "state": "OH"
+      },
+      "S435": {
+        "choice": "Yea",
+        "id": "S435",
+        "name": "Tim Sheehy",
+        "party": "R",
+        "state": "MT"
+      },
+      "S436": {
+        "choice": "Nay",
+        "id": "S436",
+        "name": "Elissa Slotkin",
+        "party": "D",
+        "state": "MI"
+      },
+      "S437": {
+        "choice": "Not Voting",
+        "id": "S437",
+        "name": "James Justice",
+        "party": "R",
+        "state": "WV"
+      },
+      "S439": {
+        "choice": "Yea",
+        "id": "S439",
+        "name": "Ashley Moody",
+        "party": "R",
+        "state": "FL"
+      },
+      "S441": {
+        "choice": "Yea",
+        "id": "S441",
+        "name": "Darline Graham",
+        "party": "R",
+        "state": "SC"
+      },
+      "S442": {
+        "choice": "Yea",
+        "id": "S442",
+        "name": "Kevin Hern",
+        "party": "R",
+        "state": "OK"
+      }
+    },
+    "nays": 41,
+    "parties": {
+      "D": {
+        "Aye": 0,
+        "Nay": 39,
+        "Not Voting": 7,
+        "Present": 0
+      },
+      "I": {
+        "Aye": 0,
+        "Nay": 2,
+        "Not Voting": 0,
+        "Present": 0
+      },
+      "R": {
+        "Aye": 49,
+        "Nay": 0,
+        "Not Voting": 3,
+        "Present": 0
+      }
+    },
+    "present": 0,
+    "question": "On the Nomination PN1429-5",
+    "result": "Nomination Confirmed",
+    "roll_number": 319,
+    "source": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00319.xml",
+    "status": "final",
+    "tally_label": "Official roll call",
+    "tally_source": null,
+    "time_basis": "Official roll-call time",
+    "updated_at": "2026-12-18T19:48:05+00:00",
+    "yeas": 49
+  }
+}

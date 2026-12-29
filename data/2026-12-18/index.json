@@ -1,0 +1,48 @@
+{
+  "date_utc": "2026-12-18",
+  "schema_version": 1,
+  "votes": [
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-317",
+      "measure": "H.R. 11270",
+      "path": "2026-12-18/senate-119-2-317.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-318",
+      "measure": "PN1429-5",
+      "path": "2026-12-18/senate-119-2-318.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-319",
+      "measure": "PN1429-5",
+      "path": "2026-12-18/senate-119-2-319.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-320",
+      "measure": "PN1429-7",
+      "path": "2026-12-18/senate-119-2-320.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-321",
+      "measure": "PN1429-7",
+      "path": "2026-12-18/senate-119-2-321.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-322",
+      "measure": "PN1429-1",
+      "path": "2026-12-18/senate-119-2-322.json"
+    },
+    {
+      "chamber": "Senate",
+      "key": "senate-119-2-323",
+      "measure": "PN1429-1",
+      "path": "2026-12-18/senate-119-2-323.json"
+    }
+  ]
+}
