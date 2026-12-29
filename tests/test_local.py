@@ -14,9 +14,7 @@ from unittest.mock import patch
 
 from congress_votes_local import app, mcp
 
-_collector_test_data = tempfile.TemporaryDirectory(
-    dir=Path(__file__).parent, prefix=".collector-test-data-"
-)
+_collector_test_data = tempfile.TemporaryDirectory(prefix="collector-test-data-")
 _old_data_env = os.environ.get("CONGRESS_VOTES_DATA_DIR")
 os.environ["CONGRESS_VOTES_DATA_DIR"] = _collector_test_data.name
 from congress_votes_local import collector  # noqa: E402
