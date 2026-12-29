@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import URLError
 import xml.etree.ElementTree as ET
+from zoneinfo import ZoneInfo
 
 
 _import_data = tempfile.TemporaryDirectory()
@@ -136,9 +137,11 @@ class OfficialReconciliationTest(unittest.TestCase):
             with self.assertRaises((URLError, ValueError, ET.ParseError)):
                 collector.reconcile_senate(119, 1)
 
-    def test_house_real_openings_gap_and_later_roll(self):
+    def test_house_openings_with_synthetic_unparseable_details(self):
         self.house(2025, [1, 2, 3])
         self.house(2023, [18, 19, 20])
+        for year, number in ((2025, 2), (2023, 18), (2023, 20)):
+            self.responses[f"https://clerk.house.gov/evs/{year}/roll{number:03d}.xml"] = b"<rollcall-vote/>"
         for _ in range(3):
             result25 = collector.reconcile_house(2025)
             result23 = collector.reconcile_house(2023)
@@ -162,6 +165,129 @@ class OfficialReconciliationTest(unittest.TestCase):
         self.responses[url] = b"<html>unavailable</html>"
         with self.assertRaises(ValueError):
             collector.reconcile_house(2025)
+
+    def test_house_invalid_counts_are_not_guessed(self):
+        self.house(2025, [3])
+        url = "https://clerk.house.gov/evs/2025/roll003.xml"
+        root = ET.fromstring(self.responses[url])
+        totals = root.find("./vote-metadata/vote-totals/totals-by-vote")
+        totals.remove(totals.find("yea-total"))
+        self.responses[url] = ET.tostring(root)
+        status, message = collector.reconcile_house(2025)
+        self.assertEqual(status, "retrying")
+        self.assertIn("roll 3", message)
+        self.assertIsNone(collector.store.vote("house-2025-3"))
+
+    def test_house_index_pages_are_discovered_incrementally(self):
+        self.house(2025, [1, 3])
+        index = "https://clerk.house.gov/evslegacy/2025/index.asp"
+        self.responses[index] = b'<a href="ROLL_1.asp">older</a><a href="ROLL_2.asp">newer</a>'
+        self.responses["https://clerk.house.gov/evslegacy/2025/ROLL_2.asp"] = synthetic_house_index(2025, [3])
+        self.responses["https://clerk.house.gov/evslegacy/2025/ROLL_1.asp"] = synthetic_house_index(2025, [1])
+        collector.reconcile_house(2025)
+        self.assertIsNotNone(collector.store.vote("house-2025-3"))
+        self.assertIsNone(collector.store.vote("house-2025-1"))
+        collector.reconcile_house(2025)
+        self.assertIsNotNone(collector.store.vote("house-2025-1"))
+        self.assertEqual(collector.store.meta("house_official_scopes")["2025"]["seen"], [1, 3])
+
+    def test_old_backfill_keeps_recent_snapshot_and_events(self):
+        collector.store.value["votes"] = [
+            {"key": f"recent-{n}", "final_at": "2030-01-01T12:00:00-05:00"}
+            for n in range(30)
+        ]
+        collector.store.value["events"] = [
+            {"id": n, "time": "2030-01-01T12:00:00-05:00"} for n in range(700)
+        ]
+        self.house(2025, [3])
+        self.assertEqual(collector.reconcile_house(2025)[0], "connected")
+        self.assertEqual(collector.store.value["votes"][-1]["key"], "recent-29")
+        self.assertEqual(collector.store.value["events"][-1]["id"], 699)
+        self.assertEqual(self.snapshots(), 1)
+        self.assertEqual(collector.archive.counts()["vote_events"], 1)
+
+    def test_persisted_official_alias_is_not_reimported_after_restart(self):
+        self.senate(119, 2, [316])
+        url = next(url for url in self.responses if url.endswith("_00316.xml"))
+        collector.store.upsert_vote("senate-live-old", chamber="Senate", status="final",
+                                    final_source=url, members={"S1": {"choice": "Yea"}})
+        count = self.snapshots()
+        collector.archive.db.close()
+        collector.archive = collector.Archive()
+        collector.store = collector.Store()
+        self.assertEqual(collector.reconcile_senate(119, 2)[0], "connected")
+        self.assertEqual(self.snapshots(), count)
+        self.assertIsNotNone(collector.store.vote("senate-live-old"))
+        self.assertIsNone(collector.store.vote("senate-119-2-316"))
+        self.assertEqual(collector.store.meta("senate_official_cursor"), 340)
+
+    def test_bounded_rotation_does_not_starve_older_failures(self):
+        attempts = []
+
+        def ingest(number):
+            attempts.append(number)
+            if number in (10, 40):
+                raise ValueError("synthetic unavailable detail")
+            collector.archive.official.add(("senate", 119, 2, number))
+
+        for _ in range(4):
+            before = len(attempts)
+            status, _ = collector.reconcile_official("senate", (119, 2), [10, 20, 30, 40], ingest)
+            self.assertLessEqual(len(attempts) - before, 2)
+            self.assertEqual(status, "retrying")
+        self.assertIn(20, attempts)
+        self.assertIn(30, attempts)
+        state = collector.store.meta("senate_official_scopes")["119-2"]
+        self.assertEqual(state["high_water"], 30)
+        self.assertEqual(set(state["errors"]), {"10", "40"})
+
+    def test_previous_scope_network_error_remains_visible(self):
+        self.senate(119, 1, [])
+        self.senate(119, 2, [])
+        old_url = "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_119_1.xml"
+        self.responses[old_url] = URLError("synthetic offline")
+        self.assertEqual(collector.poll_official("senate", 2026, True)[0], "retrying")
+        self.assertEqual(collector.poll_official("senate", 2026, False)[0], "retrying")
+        self.responses[old_url] = synthetic_senate_menu(119, 1, [])
+        self.assertEqual(collector.poll_official("senate", 2026, True)[0], "connected")
+
+    def test_matching_final_live_vote_keeps_its_key(self):
+        self.senate(119, 2, [315])
+        collector.store.upsert_vote("senate-live-example", chamber="Senate", measure="H.R. 11270",
+                                    status="final", yeas=92, nays=7,
+                                    final_at="2026-12-17T11:03:00-05:00")
+        self.assertEqual(collector.reconcile_senate(119, 2)[0], "connected")
+        vote = collector.store.vote("senate-live-example")
+        self.assertEqual(vote["roll_number"], 315)
+        self.assertTrue(vote["final_source"].endswith("_00315.xml"))
+        self.assertIsNone(collector.store.vote("senate-119-2-315"))
+        count = self.snapshots()
+        collector.reconcile_senate(119, 2)
+        self.assertEqual(self.snapshots(), count)
+
+    def test_current_menu_fallback_retries_and_upgrades(self):
+        today = dt.datetime.now(ZoneInfo("America/New_York"))
+        congress, session = collector.congress_session(today.year)
+        menu_url = f"https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_{congress}_{session}.xml"
+        detail_url = f"https://www.senate.gov/legislative/LIS/roll_call_votes/vote{congress}{session}/vote_{congress}_{session}_00001.xml"
+        self.responses[menu_url] = (
+            f"<vote_summary><congress>{congress}</congress><session>{session}</session><votes>"
+            f"<vote><vote_number>1</vote_number><vote_date>{today:%d-%b}</vote_date>"
+            "<vote_tally><yeas>84</yeas><nays>9</nays></vote_tally></vote></votes></vote_summary>"
+        ).encode()
+        self.responses[detail_url] = b"Roll Call Vote Unavailable"
+        self.assertEqual(collector.reconcile_senate(congress, session)[0], "retrying")
+        key = f"senate-{congress}-{session}-1"
+        self.assertEqual(collector.store.vote(key)["final_source"], menu_url)
+        count = self.snapshots()
+        self.assertEqual(collector.reconcile_senate(congress, session)[0], "retrying")
+        self.assertEqual(self.snapshots(), count)
+        root = ET.fromstring((FIXTURES / "senate-119-1-roll001.xml").read_bytes())
+        root.find("congress").text, root.find("session").text = str(congress), str(session)
+        self.responses[detail_url] = b'<?xml version="1.0"?>' + ET.tostring(root)
+        self.assertEqual(collector.reconcile_senate(congress, session)[0], "connected")
+        self.assertEqual(collector.store.vote(key)["final_source"], detail_url)
+        self.assertTrue(collector.store.vote(key)["members"])
 
 
 if __name__ == "__main__":
