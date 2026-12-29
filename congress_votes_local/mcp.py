@@ -51,8 +51,7 @@ def watch(snapshot, args):
     vote = selected(snapshot, args)
     if not vote:
         return {**snapshot, "votes": [], "events": []}
-    public_vote = {key: value for key, value in vote.items() if key not in {"members", "parties"}}
-    return {**snapshot, "votes": [public_vote], "events": [event for event in snapshot["events"] if event.get("vote_key") == vote["key"]][:20]}
+    return {**snapshot, "votes": [vote], "events": [event for event in snapshot["events"] if event.get("vote_key") == vote["key"]][:20]}
 
 
 def timeline(snapshot, args):
