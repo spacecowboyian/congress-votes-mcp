@@ -3,12 +3,8 @@ name: Test and deploy Worker
 on:
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "data/**"
   push:
     branches: [main]
-    paths-ignore:
-      - "data/**"
   workflow_dispatch:
 
 permissions:
@@ -17,8 +13,20 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.routing.outputs.deploy }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Determine deployment routing
+        id: routing
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: python3 scripts/ci_routing.py
+      - run: python3 scripts/validate_archive.py data
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -28,7 +36,7 @@ jobs:
       - run: npm test
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: needs.test.outputs.deploy == 'true'
     needs: test
     runs-on: ubuntu-latest
     concurrency:
