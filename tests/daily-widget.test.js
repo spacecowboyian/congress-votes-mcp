@@ -18,7 +18,10 @@ test("one daily widget renders House and Senate cards from one complete tool res
   const { document } = dom.window;
   document.getElementById("date").value = date;
   const expanded = new Set();
-  const three = [vote("house-379", "House", 379), vote("house-380", "House", 380), vote("senate-316", "Senate", 316)];
+  const three = [
+    { ...vote("house-379", "House", 379), choice_totals: { Yea: 415, Nay: 5, Present: 0 } },
+    vote("house-380", "House", 380), vote("senate-316", "Senate", 316)
+  ];
   assert.equal(renderDaily(document, snapshot(three), date, "", expanded), false);
   assert.equal(document.querySelectorAll(".vote-card").length, 3);
   assert.deepEqual([...document.querySelectorAll("h2")].map(x => x.textContent), ["House · 2", "Senate · 1"]);
@@ -57,6 +60,58 @@ test("daily bar includes present votes and omits a chart when no tally exists", 
   assert.equal(document.querySelector(".vote-bar").getAttribute("aria-label"), "Recorded vote share: 405 yea, 7 nay, 1 present");
   renderDaily(document, snapshot([{ ...vote("house-380", "House", 380), yeas: null, nays: null, present: null }]), date, "", new Set());
   assert.equal(document.querySelector(".vote-bar"), null);
+  dom.window.close();
+});
+
+test("candidate and quorum cards show recorded choice labels without yes/no tallies", () => {
+  const dom = new JSDOM(html);
+  const { document } = dom.window;
+  const candidate = {
+    ...vote("house-quorum", "House", 380), vote_type: "QUORUM", yeas: 0, nays: 0,
+    present: 433, choice_totals: { Present: 433, "Not Voting": 2 }
+  };
+  renderDaily(document, snapshot([candidate]), date, "", new Set());
+  const card = document.querySelector(".vote-card");
+  assert.match(card.textContent, /Present: 433/);
+  assert.match(card.textContent, /Not Voting: 2/);
+  assert.doesNotMatch(card.textContent, /\b0 yea\b|\b0 nay\b/);
+  assert.equal(card.querySelector(".tally"), null);
+  assert.equal(card.querySelector(".vote-bar").getAttribute("aria-label"), "Recorded choices: Present 433, Not Voting 2");
+  dom.window.close();
+});
+
+test("official Speaker ballots and intervening ordinary roll remain distinct in the daily widget", async () => {
+  const dom = new JSDOM(html);
+  const { document, DOMParser } = dom.window;
+  const rolls = [];
+  for (const number of [18, 19, 20]) {
+    const xml = await readFile(new URL(`./fixtures/clerk-2023-roll0${number}.xml`, import.meta.url), "utf8");
+    const source = new DOMParser().parseFromString(xml, "text/xml");
+    const text = selector => source.querySelector(selector)?.textContent || "";
+    const candidates = [...source.querySelectorAll("totals-by-candidate")];
+    const totals = candidates.length
+      ? Object.fromEntries(candidates.map(node => [node.querySelector("candidate").textContent, Number(node.querySelector("candidate-total").textContent)]))
+      : Object.fromEntries([["Yea", "yea-total"], ["Nay", "nay-total"], ["Present", "present-total"], ["Not Voting", "not-voting-total"]]
+        .map(([label, tag]) => [label, Number(text(`totals-by-vote > ${tag}`))]));
+    rolls.push({
+      key: `house-2023-${number}`, chamber: "House", roll_number: number, status: "final",
+      vote_type: text("vote-type"), question: text("vote-question"), result: text("vote-result"),
+      choice_totals: totals, final_source: `https://clerk.house.gov/evs/2023/roll0${number}.xml`,
+      ...(candidates.length ? {} : { yeas: totals.Yea, nays: totals.Nay, present: totals.Present }),
+    });
+  }
+  renderDaily(document, snapshot(rolls), date, "", new Set());
+  const cards = [...document.querySelectorAll(".vote-card")];
+  assert.equal(cards.length, 3);
+  assert.match(cards[0].textContent, /Roll 18/);
+  assert.match(cards[0].textContent, /McCarthy: 216/);
+  assert.match(cards[0].textContent, /Jordan: 2/);
+  assert.match(cards[1].textContent, /Roll 19/);
+  assert.match(cards[1].textContent, /155 yea.*279 nay/);
+  assert.match(cards[1].textContent, /Failed/);
+  assert.match(cards[2].textContent, /Roll 20/);
+  assert.match(cards[2].textContent, /Present: 6/);
+  assert.doesNotMatch(cards[0].textContent + cards[2].textContent, /elected/i);
   dom.window.close();
 });
 

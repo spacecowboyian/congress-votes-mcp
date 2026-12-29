@@ -28,6 +28,8 @@ Watch page: <https://congress-votes-mcp.congress-votes-mcp.workers.dev/watch> (o
 
 Caption observations may be preliminary. Official roll calls are retained as final records. Clients should inspect `freshness`, `source_status`, and each record's `source`.
 
+Official House records include the Clerk's `vote_type` and `choice_totals` when available. Named-candidate and quorum rolls are not ordinary yea/nay votes; use the published choices and result rather than inferring a winner or threshold. An empty result is a valid published result.
+
 The daily query uses `final_at` for completed votes and `started_at` for live votes, converted to America/New_York. It does not use ingestion time. New final records have an indexed `vote_date` in D1; older records without that column are scanned in pages so they remain visible. Historical coverage began with this collector and is not guaranteed complete. A past day without records is marked unknown rather than asserting that Congress held no votes. Missing source checks or vote dates mark today's result incomplete. A stale feed with only final votes keeps those records available and separately reports delayed updates; a stale live vote or empty current day remains incomplete.
 
 ## Local development

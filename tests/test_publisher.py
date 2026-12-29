@@ -13,7 +13,10 @@ import datetime as dt
 class PublisherTests(unittest.TestCase):
     def setUp(self):
         self.state = {
-            "votes": [{"key": "senate-119-2-316", "chamber": "Senate", "measure": "H.R. 185", "status": "live", "source": "https://senate.gov/vote", "private_note": "secret"}],
+            "votes": [{"key": "senate-119-2-316", "chamber": "Senate", "measure": "H.R. 185", "status": "live",
+                       "source": "https://senate.gov/vote", "private_note": "secret",
+                       "vote_type": "YEA-AND-NAY", "choice_totals": {"Yea": 2, "Nay": 1},
+                       "members": {"S1": {"choice": "Yea", "name": "Member"}}}],
             "events": [{"id": "e1", "vote_key": "senate-119-2-316", "kind": "tally", "occurred_at": "2026-12-17T21:00:00Z", "source": "http://localhost/caption", "text": "Ayes 67"}],
             "decisions": [],
             "sources": {"Senate webcast": {"status": "connected", "detail": "segment 1", "checked": "2026-12-17T21:00:01Z"}},
@@ -25,6 +28,9 @@ class PublisherTests(unittest.TestCase):
         self.assertIsNone(snapshot["events"][0]["source"])
         self.assertEqual(snapshot["active_votes"], ["senate-119-2-316"])
         self.assertEqual(snapshot["observed_at"], "2026-12-17T21:00:00Z")
+        self.assertEqual(snapshot["votes"][0]["vote_type"], "YEA-AND-NAY")
+        self.assertEqual(snapshot["votes"][0]["choice_totals"], {"Yea": 2, "Nay": 1})
+        self.assertEqual(snapshot["votes"][0]["members"]["S1"]["choice"], "Yea")
 
     def test_publication_keeps_final_corrections_after_adjournment(self):
         live = build_snapshot(self.state)

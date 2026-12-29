@@ -50,6 +50,13 @@ def eastern_time(date_text: str, time_text: str, fmt: str) -> str | None:
         return None
 
 
+def timestamp(value):
+    try:
+        return dt.datetime.fromisoformat(value).timestamp()
+    except (TypeError, ValueError):
+        return 0
+
+
 def fetch(url: str, timeout: int = 12) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -75,6 +82,19 @@ def measure_in(text: str) -> str:
 
 def congress_session(year: int) -> tuple[int, int]:
     return ((year - 1789) // 2 + 1, 1 if year % 2 else 2)
+
+
+def optional_count(root: ET.Element, path: str) -> int | None:
+    value = root.findtext(path)
+    if value is None or not value.strip():
+        return None
+    try:
+        count = int(value)
+    except ValueError as exc:
+        raise ValueError(f"Invalid official count at {path}") from exc
+    if count < 0:
+        raise ValueError(f"Negative official count at {path}")
+    return count
 
 
 class Paragraphs(HTMLParser):
@@ -140,6 +160,30 @@ class Archive:
             self.db.execute(
                 "ALTER TABLE official_publication_queue ADD COLUMN evidence_json TEXT NOT NULL DEFAULT '{}'")
         self.db.commit()
+        self.official = set()
+        self.menu_only = set()
+        for (payload,) in self.db.execute("""
+            SELECT payload FROM vote_snapshots
+            WHERE payload LIKE '%/roll_call_votes/%' OR payload LIKE '%/roll_call_lists/vote_menu_%'
+               OR payload LIKE '%/evs/%/roll%' OR payload LIKE '%/evslegacy/%/roll%'
+        """):
+            self.remember_official(json.loads(payload))
+
+    def remember_official(self, vote):
+        source = vote.get("final_source") or ""
+        if vote.get("status") != "final":
+            return
+        menu = re.search(r"/vote_menu_(\d+)_([12])\.xml$", source, re.I)
+        if menu and vote.get("roll_number"):
+            self.menu_only.add((int(menu[1]), int(menu[2]), int(vote["roll_number"])))
+        if not vote.get("members"):
+            return
+        house = re.search(r"/evs(?:legacy)?/(\d{4})/roll0*(\d+)\.xml$", source, re.I)
+        senate = re.search(r"/vote(\d+)([12])/vote_\1_\2_0*(\d+)\.(?:xml|htm)$", source, re.I)
+        if house:
+            self.official.add(("house", int(house[1]), int(house[2])))
+        elif senate:
+            self.official.add(("senate", int(senate[1]), int(senate[2]), int(senate[3])))
 
     def caption(self, session, segment, observed_at, source_url, raw):
         with self.lock:
@@ -163,6 +207,7 @@ class Archive:
             self.db.execute("INSERT INTO vote_snapshots(recorded_at,vote_key,payload) VALUES (?,?,?)",
                             (now(), vote["key"], json.dumps(vote)))
             self.db.commit()
+            self.remember_official(vote)
 
     def official_result(self, vote, event, official_identity, official_detail):
         detail = official_detail if isinstance(official_detail, bytes) else official_detail.encode("utf-8")
@@ -200,6 +245,7 @@ class Archive:
                     event = next((json.loads(item[0]) for item in row
                                   if json.loads(item[0]).get("official_pair_id") == previous_id), event)
                     self.db.commit()
+                    self.remember_official(previous)
                     return previous, event, False
 
                 digest_input = json.dumps({
@@ -230,6 +276,7 @@ class Archive:
             except Exception:
                 self.db.rollback()
                 raise
+            self.remember_official(vote)
         return vote, event, True
 
     def decision(self, decision):
@@ -334,12 +381,21 @@ class Store:
                     return json.loads(json.dumps(vote))
             return None
 
-    def upsert_vote(self, key, **fields):
+    def upsert_vote(self, key, *, backfill=False, clear_fields=(), **fields):
         with self.lock:
             vote = next((v for v in self.value["votes"] if v["key"] == key), None)
             if vote is None:
                 vote = {"key": key, "members": {}, "status": "live", "created": now()}
-                self.value["votes"].insert(0, vote)
+                if backfill:
+                    at = timestamp(fields.get("final_at"))
+                    position = next((i for i, existing in enumerate(self.value["votes"])
+                                     if timestamp(existing.get("final_at") or existing.get("updated_at")
+                                                  or existing.get("created")) < at), len(self.value["votes"]))
+                    self.value["votes"].insert(position, vote)
+                else:
+                    self.value["votes"].insert(0, vote)
+            for field in clear_fields:
+                vote.pop(field, None)
             vote.update(fields)
             vote["updated_at"] = now()
             self.value["votes"] = self.value["votes"][:30]
@@ -347,21 +403,32 @@ class Store:
                 archive.vote(vote)
             self.save()
 
-    def official_result(self, key, official_identity, official_detail, **fields):
+    def official_result(self, key, official_identity, official_detail, *,
+                        backfill=False, clear_fields=(), official_text=None, **fields):
         with self.lock:
             vote_index = next((index for index, v in enumerate(self.value["votes"])
                                if v["key"] == key), None)
             vote = self.value["votes"][vote_index] if vote_index is not None else None
             if vote is None:
                 vote = {"key": key, "members": {}, "status": "live", "created": now()}
-                self.value["votes"].insert(0, vote)
+                if backfill:
+                    at = timestamp(fields.get("final_at"))
+                    position = next((i for i, existing in enumerate(self.value["votes"])
+                                     if timestamp(existing.get("final_at") or existing.get("updated_at")
+                                                  or existing.get("created")) < at),
+                                    len(self.value["votes"]))
+                    self.value["votes"].insert(position, vote)
+                else:
+                    self.value["votes"].insert(0, vote)
+            for field in clear_fields:
+                vote.pop(field, None)
             vote.update(fields)
             vote["updated_at"] = now()
             vote["official_identity"] = official_identity
             self.value["votes"] = self.value["votes"][:30]
             self.value["sequence"] += 1
             event = {"id": self.value["sequence"], "kind": "official", "chamber": vote["chamber"],
-                     "vote_key": key, "text": f"Official result for {official_identity}",
+                     "vote_key": key, "text": official_text or f"Official result for {official_identity}",
                      "time": now(), "source": vote.get("final_source"), "label": "Official",
                      "occurred_at": vote.get("final_at"), "time_kind": "official",
                      "yeas": vote.get("yeas"), "nays": vote.get("nays")}
@@ -371,11 +438,26 @@ class Store:
                 current_index = next((index for index, item in enumerate(self.value["votes"])
                                       if item["key"] == key), None)
                 if current_index is None:
-                    self.value["votes"].insert(0, vote)
+                    if backfill:
+                        at = timestamp(vote.get("final_at"))
+                        position = next((i for i, existing in enumerate(self.value["votes"])
+                                         if timestamp(existing.get("final_at") or existing.get("updated_at")
+                                                      or existing.get("created")) < at),
+                                        len(self.value["votes"]))
+                        self.value["votes"].insert(position, vote)
+                    else:
+                        self.value["votes"].insert(0, vote)
                 else:
                     self.value["votes"][current_index] = vote
                 if inserted:
-                    self.value["events"].insert(0, event)
+                    if backfill:
+                        at = timestamp(event.get("occurred_at"))
+                        position = next((i for i, existing in enumerate(self.value["events"])
+                                         if timestamp(existing.get("occurred_at") or existing.get("time")) < at),
+                                        len(self.value["events"]))
+                        self.value["events"].insert(position, event)
+                    else:
+                        self.value["events"].insert(0, event)
                     self.value["events"] = self.value["events"][:700]
             self.save()
             return event
@@ -408,12 +490,19 @@ class Store:
             archive.decision(decision)
             self.save()
 
-    def event(self, kind, chamber, key, text, **fields):
+    def event(self, kind, chamber, key, text, *, backfill=False, **fields):
         with self.lock:
             self.value["sequence"] += 1
             event = {"id": self.value["sequence"], "kind": kind, "chamber": chamber,
                      "vote_key": key, "text": text, "time": now(), **fields}
-            self.value["events"].insert(0, event)
+            if backfill:
+                at = timestamp(event.get("occurred_at"))
+                position = next((i for i, existing in enumerate(self.value["events"])
+                                 if timestamp(existing.get("occurred_at") or existing.get("time")) < at),
+                                len(self.value["events"]))
+                self.value["events"].insert(position, event)
+            else:
+                self.value["events"].insert(0, event)
             self.value["events"] = self.value["events"][:700]
             if self.value["mode"] == "live":
                 archive.event(event)
@@ -711,11 +800,15 @@ def senate_live_loop():
         time.sleep(12)
 
 
-def senate_menu() -> tuple[ET.Element, int, int]:
-    year = dt.datetime.now(dt.timezone.utc).year
-    congress, session = congress_session(year)
+def senate_menu(congress=None, session=None) -> tuple[ET.Element, int, int]:
+    if congress is None:
+        congress, session = congress_session(dt.datetime.now(ZoneInfo("America/New_York")).year)
     url = f"https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_{congress}_{session}.xml"
-    return ET.fromstring(fetch(url)), congress, session
+    root = ET.fromstring(fetch(url))
+    if (root.tag != "vote_summary" or root.findtext("congress") != str(congress)
+            or root.findtext("session") != str(session) or root.find("votes") is None):
+        raise ValueError(f"Invalid Senate menu for {congress}/{session}")
+    return root, congress, session
 
 
 class VoteDetailUnavailable(Exception):
@@ -741,88 +834,148 @@ def load_latest_senate_roster():
     return {}
 
 
-def senate_official_loop():
-    while True:
-        if store.mode() != "live":
-            time.sleep(2)
-            continue
-        if not session_gate.is_open("Senate"):
-            time.sleep(60)
+def reconcile_official(chamber, scope, numbers, ingest):
+    meta_key = f"{chamber}_official_scopes"
+    scopes = json.loads(json.dumps(store.meta(meta_key, {})))
+    name = "-".join(map(str, scope))
+    state = scopes.setdefault(name, {"seen": [], "high_water": 0, "scan": 0, "errors": {}})
+    state["seen"] = sorted(set(state["seen"]) | set(numbers))
+    missing = [n for n in state["seen"] if (chamber, *scope, n) not in archive.official]
+    for number in state["seen"]:
+        if number not in missing:
+            state["high_water"] = max(state["high_water"], number)
+            state["errors"].pop(str(number), None)
+    if missing:
+        newest = missing[-1]
+        older = [n for n in missing[:-1] if n > state["scan"]] or missing[:-1]
+        selected = [newest] + (older[:1] if older else [])
+        for number in selected:
+            try:
+                ingest(number)
+                state["high_water"] = max(state["high_water"], number)
+                state["errors"].pop(str(number), None)
+            except Exception as exc:
+                state["errors"][str(number)] = f"{type(exc).__name__}: {exc}"[:180]
+            if number != newest:
+                state["scan"] = number
+    store.set_meta(meta_key, scopes)
+    if state["errors"]:
+        return "retrying", f"{name}: " + "; ".join(f"roll {n}: {e}" for n, e in state["errors"].items())
+    return "connected", f"{name}: {len(state['seen'])} listed, high-water {state['high_water']}"
+
+
+def parse_senate(root, congress, session, number, url):
+    if (root.tag != "roll_call_vote" or root.findtext("congress") != str(congress)
+            or root.findtext("session") != str(session) or root.findtext("vote_number") != str(number)
+            or root.find("./count/yeas") is None or root.find("./count/nays") is None
+            or not root.findall("./members/member")):
+        raise ValueError(f"Invalid Senate detail {congress}/{session} roll {number}")
+    measure = root.findtext("./document/document_name") or measure_in(root.findtext("vote_question_text") or "")
+    key = f"senate-{congress}-{session}-{number}"
+    members, parties = {}, {}
+    for node in root.findall("./members/member"):
+        party = node.findtext("party") or "?"
+        choice = node.findtext("vote_cast") or "Not Voting"
+        info = {"name": " ".join(filter(None, [node.findtext("first_name"), node.findtext("last_name")])),
+                "party": party, "state": node.findtext("state") or "", "choice": choice,
+                "id": node.findtext("lis_member_id") or ""}
+        members[info["id"]] = info
+        parties.setdefault(party, {"Aye": 0, "Nay": 0, "Present": 0, "Not Voting": 0})
+        bucket = {"Yea": "Aye", "Nay": "Nay", "Present": "Present"}.get(choice, "Not Voting")
+        parties[party][bucket] += 1
+    yea, nay = int(root.findtext("./count/yeas")), int(root.findtext("./count/nays"))
+    senate_date = " ".join((root.findtext("vote_date") or "").split())
+    final_at = eastern_time("", senate_date, " %B %d, %Y, %I:%M %p")
+    if not final_at:
+        raise ValueError(f"Invalid Senate date for roll {number}")
+    candidates = []
+    for vote in store.snapshot()["votes"]:
+        if (not measure or vote.get("chamber") != "Senate" or vote.get("status") != "final"
+                or not vote["key"].startswith("senate-live-") or vote.get("roll_number")
+                or vote.get("measure", "").replace(" ", "").upper() != measure.replace(" ", "").upper()
+                or (vote.get("yeas"), vote.get("nays")) != (yea, nay)):
             continue
         try:
-            menu, congress, session = senate_menu()
-            votes = menu.findall("./votes/vote")
-            latest = int(votes[0].findtext("vote_number")) if votes else 0
-            cursor = store.meta("senate_official_cursor")
-            if cursor is None:
-                cursor = max(0, latest - 1)
-            detail_pending = False
-            for number in range(cursor + 1, latest + 1):
-                try:
-                    root, url = senate_vote_detail(congress, session, number)
-                except VoteDetailUnavailable as exc:
-                    menu_vote = next((v for v in votes if int(v.findtext("vote_number") or 0) == number), None)
-                    key = f"senate-{congress}-{session}-{number}"
-                    if menu_vote is not None and not store.vote(key):
-                        yea = int(menu_vote.findtext("./vote_tally/yeas") or 0)
-                        nay = int(menu_vote.findtext("./vote_tally/nays") or 0)
-                        menu_url = f"https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_{congress}_{session}.xml"
-                        store.upsert_vote(key, chamber="Senate", measure=measure_in(menu_vote.findtext("issue") or "") or menu_vote.findtext("issue") or "",
-                                          description=menu_vote.findtext("title") or "",
-                                          question=menu_vote.findtext("question") or "", status="final",
-                                          yeas=yea, nays=nay, source=menu_url, final_source=menu_url,
-                                          tally_label="Official Senate vote list", roll_number=number,
-                                          result=menu_vote.findtext("result") or "",
-                                          time_basis="Official vote list date; exact time unavailable")
-                        store.event("official", "Senate", key, f"Senate roll {number}: {yea} aye, {nay} nay",
-                                    yeas=yea, nays=nay, source=menu_url, label="Official vote list")
-                    store.source("Senate roll calls", "waiting", str(exc))
-                    detail_pending = True
-                    break
-                measure = root.findtext("./document/document_name") or measure_in(root.findtext("vote_question_text") or "")
+            elapsed = abs((dt.datetime.fromisoformat(vote["final_at"]) - dt.datetime.fromisoformat(final_at)).total_seconds())
+        except (KeyError, TypeError, ValueError):
+            continue
+        if elapsed <= 3600:
+            candidates.append(vote["key"])
+    if len(candidates) == 1:
+        key = candidates[0]
+    store.official_result(
+        key, f"senate-{congress}-{session}-{number}", ET.tostring(root, encoding="unicode"),
+        backfill=True, chamber="Senate", measure=measure,
+        description=root.findtext("./document/document_title") or "",
+        question=root.findtext("vote_question_text") or "", status="final",
+        yeas=yea, nays=nay,
+        present=int(root.findtext("./count/present") or 0),
+        absent=int(root.findtext("./count/absent") or 0),
+        source=url, final_source=url, tally_label="Official roll call", members=members,
+        parties=parties, roll_number=number, result=root.findtext("vote_result") or "",
+        final_at=final_at, time_basis="Official roll-call time",
+        official_text=f"Official roll call {number}: {yea} aye, {nay} nay",
+    )
+
+
+def reconcile_senate(congress, session):
+    menu, _, _ = senate_menu(congress, session)
+    numbers = []
+    by_number = {}
+    for vote in menu.findall("./votes/vote"):
+        number = int(vote.findtext("vote_number") or "")
+        if number < 1:
+            raise ValueError("Invalid Senate roll number")
+        numbers.append(number)
+        by_number[number] = vote
+
+    def ingest(number):
+        try:
+            root, url = senate_vote_detail(congress, session, number)
+        except VoteDetailUnavailable:
+            vote = by_number.get(number)
+            today = dt.datetime.now(ZoneInfo("America/New_York"))
+            if (vote is not None and congress_session(today.year) == (congress, session)
+                    and (vote.findtext("vote_date") or "").lower() == today.strftime("%d-%b").lower()
+                    and (congress, session, number) not in archive.menu_only):
+                yea = int(vote.findtext("./vote_tally/yeas"))
+                nay = int(vote.findtext("./vote_tally/nays"))
+                menu_url = f"https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_{congress}_{session}.xml"
                 key = f"senate-{congress}-{session}-{number}"
-                members = {}
-                parties = {}
-                for node in root.findall("./members/member"):
-                    party = node.findtext("party") or "?"
-                    choice = node.findtext("vote_cast") or "Not Voting"
-                    info = {"name": " ".join(filter(None, [node.findtext("first_name"), node.findtext("last_name")])),
-                            "party": party, "state": node.findtext("state") or "", "choice": choice,
-                            "id": node.findtext("lis_member_id") or ""}
-                    members[info["id"]] = info
-                    parties.setdefault(party, {"Aye": 0, "Nay": 0, "Present": 0, "Not Voting": 0})
-                    bucket = {"Yea": "Aye", "Nay": "Nay", "Present": "Present"}.get(choice, "Not Voting")
-                    parties[party][bucket] += 1
-                yea = int(root.findtext("./count/yeas") or 0)
-                nay = int(root.findtext("./count/nays") or 0)
-                senate_date = " ".join((root.findtext("vote_date") or "").split())
-                final_at = eastern_time("", senate_date, " %B %d, %Y, %I:%M %p")
-                existing = next((v for v in store.snapshot()["votes"] if v.get("chamber") == "Senate" and
-                                 v.get("measure", "").replace(" ", "").upper() == measure.replace(" ", "").upper() and
-                                 v.get("status") == "final" and v["key"].startswith("senate-live-")), None)
-                if existing:
-                    key = existing["key"]
-                store.official_result(key, f"senate-{congress}-{session}-{number}",
-                                  ET.tostring(root, encoding="unicode"),
-                                  chamber="Senate", measure=measure, description=root.findtext("./document/document_title") or "",
-                                  question=root.findtext("vote_question_text") or "", status="final", yeas=yea, nays=nay,
-                                  present=int(root.findtext("./count/present") or 0), absent=int(root.findtext("./count/absent") or 0),
-                                  source=url, final_source=url, tally_label="Official roll call", members=members,
-                                  parties=parties, roll_number=number, result=root.findtext("vote_result") or "",
-                                  final_at=final_at, time_basis="Official roll-call time")
-                store.set_meta("senate_official_cursor", number)
-            if not detail_pending:
-                store.source("Senate roll calls", "connected", f"Latest official roll {latest}")
-        except Exception as exc:
-            store.source("Senate roll calls", "retrying", str(exc)[:150])
-        time.sleep(30)
+                store.upsert_vote(key, chamber="Senate", measure=measure_in(vote.findtext("issue") or "") or vote.findtext("issue") or "",
+                                  description=vote.findtext("title") or "", question=vote.findtext("question") or "",
+                                  status="final", yeas=yea, nays=nay, source=menu_url, final_source=menu_url,
+                                  tally_label="Official Senate vote list", roll_number=number,
+                                  result=vote.findtext("result") or "",
+                                  time_basis="Official vote list date; exact time unavailable")
+                store.event("official", "Senate", key, f"Senate roll {number}: {yea} aye, {nay} nay",
+                            yeas=yea, nays=nay, source=menu_url, label="Official vote list")
+            raise
+        parse_senate(root, congress, session, number, url)
+
+    return reconcile_official("senate", (congress, session), numbers, ingest)
 
 
-def latest_house_index() -> int:
-    year = dt.datetime.now(dt.timezone.utc).year
-    page = fetch(f"https://clerk.house.gov/evslegacy/{year}/index.asp").decode("utf-8", "replace")
-    numbers = [int(x) for x in re.findall(r"rollnumber=(\d+)", page, re.I)]
-    return max(numbers) if numbers else 0
+def latest_house_index(year):
+    base = f"https://clerk.house.gov/evslegacy/{year}"
+    page = fetch(f"{base}/index.asp").decode("utf-8", "replace")
+    pages = sorted(set(re.findall(r'href=["\']?(ROLL_\d+\.asp)', page, re.I)),
+                   key=lambda name: int(re.search(r"\d+", name).group()), reverse=True)
+    numbers = {int(x) for x in re.findall(r"rollnumber=(\d+)", page, re.I)}
+    if not pages and not numbers and not (str(year) in page and re.search(r"roll call votes", page, re.I)):
+        raise ValueError(f"Invalid House index for {year}")
+    if pages:
+        key = f"house_index_page_{year}"
+        position = store.meta(key, 0) % len(pages)
+        subpage = fetch(f"{base}/{pages[position]}").decode("utf-8", "replace")
+        found = {int(x) for x in re.findall(r"rollnumber=(\d+)", subpage, re.I)}
+        if not found:
+            raise ValueError(f"Invalid House index page {pages[position]}")
+        numbers.update(found)
+        store.set_meta(key, (position + 1) % len(pages))
+    if any(n < 1 for n in numbers):
+        raise ValueError(f"Invalid House roll number for {year}")
+    return sorted(numbers)
 
 
 def collect_house_floor_decisions():
@@ -860,13 +1013,28 @@ def collect_house_floor_decisions():
                                "at": at, "source": url})
 
 
-def parse_house(root: ET.Element, year: int, number: int, url: str):
+def parse_house(root: ET.Element, year: int, number: int, url: str, *, backfill=False):
     meta = root.find("vote-metadata")
-    if meta is None or meta.findtext("rollcall-num") != str(number):
+    congress, session = congress_session(year)
+    if (root.tag != "rollcall-vote" or meta is None or meta.findtext("rollcall-num") != str(number)
+            or meta.findtext("congress") != str(congress)
+            or meta.findtext("session") != ("1st" if session == 1 else "2nd")):
         return False
     totals = meta.find("./vote-totals/totals-by-vote")
-    if totals is None:
+    candidate_totals = meta.findall("./vote-totals/totals-by-candidate")
+    if totals is None and not candidate_totals:
         return False
+    def counts(node):
+        values = [int(node.findtext(tag)) for tag in
+                  ("yea-total", "nay-total", "present-total", "not-voting-total")]
+        if any(value < 0 for value in values):
+            raise ValueError("Negative House count")
+        return values
+    if totals is not None and backfill:
+        try:
+            counts(totals)
+        except (TypeError, ValueError):
+            return False
     members = {}
     for node in root.findall("./vote-data/recorded-vote"):
         legislator = node.find("legislator")
@@ -875,59 +1043,204 @@ def parse_house(root: ET.Element, year: int, number: int, url: str):
         member_id = legislator.attrib.get("name-id") or legislator.text or ""
         members[member_id] = {"id": member_id, "name": clean(legislator.text or ""),
                               "party": legislator.attrib.get("party", ""), "state": legislator.attrib.get("state", ""),
-                              "choice": node.findtext("vote") or "Not Voting"}
+                              "choice": node.findtext("vote") or ""}
     parties = {}
-    for node in meta.findall("./vote-totals/totals-by-party"):
-        party = {"Republican": "R", "Democratic": "D", "Independent": "I"}.get(node.findtext("party") or "", "?")
-        parties[party] = {"Aye": int(node.findtext("yea-total") or 0), "Nay": int(node.findtext("nay-total") or 0),
-                          "Present": int(node.findtext("present-total") or 0), "Not Voting": int(node.findtext("not-voting-total") or 0)}
+    try:
+        for node in meta.findall("./vote-totals/totals-by-party"):
+            party = {"Republican": "R", "Democratic": "D", "Independent": "I"}.get(node.findtext("party") or "", "?")
+            party_totals = {}
+            for tag, label in (("yea-total", "Aye"), ("nay-total", "Nay"),
+                               ("present-total", "Present"), ("not-voting-total", "Not Voting")):
+                count = optional_count(node, tag)
+                if count is not None:
+                    party_totals[label] = count
+                elif node.find(tag) is not None:
+                    return False
+            parties[party] = party_totals
+    except ValueError:
+        return False
     key = f"house-{year}-{number}"
-    yea, nay = int(totals.findtext("yea-total") or 0), int(totals.findtext("nay-total") or 0)
+    vote_type = meta.findtext("vote-type")
+    if vote_type is None:
+        vote_type = meta.findtext("vote_type")
+    vote_type = vote_type or ""
+    choice_totals = {}
+    try:
+        if totals is not None:
+            choice_labels = {"yea-total": "Yea", "nay-total": "Nay",
+                             "present-total": "Present", "not-voting-total": "Not Voting"}
+            for label_tag, label in choice_labels.items():
+                count = optional_count(totals, label_tag)
+                if count is not None:
+                    choice_totals[label] = count
+            for name in ("yeas", "nays", "present", "absent"):
+                totals_tag = {"yeas": "yea-total", "nays": "nay-total",
+                              "present": "present-total", "absent": "not-voting-total"}[name]
+                if totals.find(totals_tag) is not None and optional_count(totals, totals_tag) is None:
+                    return False
+        else:
+            for node in candidate_totals:
+                label = node.findtext("candidate")
+                count = optional_count(node, "candidate-total")
+                if not label or count is None or label in choice_totals:
+                    return False
+                choice_totals[label] = count
+    except ValueError:
+        return False
+    if not choice_totals:
+        return False
+
+    nonbinary = totals is None or vote_type.upper() == "QUORUM"
     action_time_node = meta.find("action-time")
     action_time = (action_time_node.attrib.get("time-etz") if action_time_node is not None else "") or ""
     final_at = eastern_time(meta.findtext("action-date") or "", action_time, "%d-%b-%Y %H:%M")
-    store.official_result(key, f"house-{year}-{number}", ET.tostring(root, encoding="unicode"),
-                      chamber="House", measure=measure_in(meta.findtext("legis-num") or "") or meta.findtext("legis-num") or "",
-                      description=meta.findtext("vote-desc") or "", question=meta.findtext("vote-question") or "",
-                      status="final", yeas=yea, nays=nay, present=int(totals.findtext("present-total") or 0),
-                      absent=int(totals.findtext("not-voting-total") or 0), result=meta.findtext("vote-result") or "",
-                      source=url, final_source=url, tally_label="Official Clerk roll call", roll_number=number,
-                      members=members, parties=parties, final_at=final_at,
-                      time_basis="Official Clerk roll-call time")
+    if not final_at or not members:
+        return False
+    fields = {"chamber": "House",
+              "measure": measure_in(meta.findtext("legis-num") or "") or meta.findtext("legis-num") or "",
+              "description": meta.findtext("vote-desc") or "",
+              "question": meta.findtext("vote-question") or "", "status": "final",
+              "result": meta.findtext("vote-result") or "", "source": url, "final_source": url,
+              "tally_label": "Official Clerk roll call", "roll_number": number,
+              "members": members, "choice_totals": choice_totals,
+              "vote_type": vote_type,
+              "parties": parties, "final_at": final_at,
+              "time_basis": "Official Clerk roll-call time"}
+    clear_fields = []
+    if totals is not None:
+        for name, tag in (("present", "present-total"), ("absent", "not-voting-total")):
+            value = optional_count(totals, tag)
+            if value is not None:
+                fields[name] = value
+            else:
+                clear_fields.append(name)
+    else:
+        clear_fields.extend(("yeas", "nays", "present", "absent"))
+    yea = optional_count(totals, "yea-total") if totals is not None else None
+    nay = optional_count(totals, "nay-total") if totals is not None else None
+    if nonbinary:
+        clear_fields.extend(("yeas", "nays"))
+    if yea is not None and not nonbinary:
+        fields["yeas"] = yea
+    elif yea is None:
+        clear_fields.append("yeas")
+    if nay is not None and not nonbinary:
+        fields["nays"] = nay
+    elif nay is None:
+        clear_fields.append("nays")
+    wording = f"House roll {number} recorded"
+    if yea is not None and nay is not None and not nonbinary:
+        wording = f"House roll {number}: {yea} aye, {nay} nay"
+    store.official_result(
+        key, f"house-{year}-{number}", ET.tostring(root, encoding="unicode"),
+        backfill=backfill, clear_fields=tuple(dict.fromkeys(clear_fields)),
+        official_text=wording, **fields,
+    )
     return True
 
 
-def house_loop():
+def reconcile_house(year):
+    numbers = latest_house_index(year)
+
+    def ingest(number):
+        url = f"https://clerk.house.gov/evs/{year}/roll{number:03d}.xml"
+        root = ET.fromstring(fetch(url))
+        if not parse_house(root, year, number, url, backfill=True):
+            raise ValueError(f"Unable to parse House {year} roll {number}")
+
+    status, detail = reconcile_official("house", (year,), numbers, ingest)
+    scopes = json.loads(json.dumps(store.meta("house_official_scopes", {})))
+    state = scopes[str(year)]
+    archived = [identity[2] for identity in archive.official if identity[:2] == ("house", year)]
+    number = max([state["high_water"], *state["seen"], *archived], default=0) + 1
+    try:
+        ingest(number)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            state.pop("probe_error", None)
+        else:
+            state["probe_error"] = f"roll {number}: HTTPError: {exc}"[:180]
+    except Exception as exc:
+        state["probe_error"] = f"roll {number}: {type(exc).__name__}: {exc}"[:180]
+    else:
+        state["seen"] = sorted(set(state["seen"]) | {number})
+        state["high_water"] = max(state["high_water"], number)
+        state.pop("probe_error", None)
+    store.set_meta("house_official_scopes", scopes)
+    if state.get("probe_error"):
+        return "retrying", f"{detail}; next-roll probe {state['probe_error']}"
+    return status, detail
+
+
+def poll_official(chamber, year, include_older):
+    scopes = [congress_session(year) if chamber == "senate" else (year,)]
+    if include_older:
+        previous = congress_session(year - 1) if chamber == "senate" else (year - 1,)
+        older = [previous]
+        for name in store.meta(f"{chamber}_official_scopes", {}):
+            scope = tuple(map(int, name.split("-")))
+            if scope not in scopes and scope not in older:
+                older.append(scope)
+        key = f"{chamber}_older_scope_position"
+        position = store.meta(key, 0) % len(older)
+        scopes.append(older[position])
+        store.set_meta(key, (position + 1) % len(older))
+    results = []
+    errors_key = f"{chamber}_source_errors"
+    source_errors = dict(store.meta(errors_key, {}))
+    for scope in scopes:
+        name = "-".join(map(str, scope))
+        try:
+            results.append((reconcile_senate(*scope) if chamber == "senate" else reconcile_house(*scope)))
+            source_errors.pop(name, None)
+        except Exception as exc:
+            source_errors[name] = f"{type(exc).__name__}: {exc}"[:180]
+    store.set_meta(errors_key, source_errors)
+    errors = [detail for status, detail in results if status != "connected"]
+    errors.extend(f"{name}: {detail}" for name, detail in source_errors.items())
+    for name, state in store.meta(f"{chamber}_official_scopes", {}).items():
+        if tuple(map(int, name.split("-"))) not in scopes:
+            if state.get("errors"):
+                errors.append(f"{name}: " + "; ".join(
+                    f"roll {number}: {error}" for number, error in state["errors"].items()))
+            if state.get("probe_error"):
+                errors.append(f"{name}: next-roll probe {state['probe_error']}")
+    return ("retrying", "; ".join(errors)[:500]) if errors else ("connected", "; ".join(detail for _, detail in results)[:500])
+
+
+def senate_official_loop():
+    older_checked = 0.0
     while True:
         if store.mode() != "live":
             time.sleep(2)
             continue
-        if not session_gate.is_open("House"):
-            time.sleep(60)
+        is_open = session_gate.is_open("Senate")
+        include_older = not older_checked or time.monotonic() - older_checked >= 300
+        status, detail = poll_official("senate", dt.datetime.now(ZoneInfo("America/New_York")).year, include_older)
+        if include_older:
+            older_checked = time.monotonic()
+        store.source("Senate roll calls", status, detail)
+        time.sleep(30 if is_open else 300)
+
+
+def house_loop():
+    older_checked = 0.0
+    while True:
+        if store.mode() != "live":
+            time.sleep(2)
             continue
+        is_open = session_gate.is_open("House")
         try:
-            year = dt.datetime.now(dt.timezone.utc).year
-            latest_index = latest_house_index()
-            cursor = store.meta("house_official_cursor")
-            if cursor is None:
-                cursor = max(0, latest_index - 1)
-            # The Clerk's legacy index can lag the individual XML files.
-            upper = max(latest_index + 8, cursor + 1)
-            for number in range(cursor + 1, upper + 1):
-                url = f"https://clerk.house.gov/evs/{year}/roll{number}.xml"
-                try:
-                    root = ET.fromstring(fetch(url))
-                except (ET.ParseError, urllib.error.HTTPError):
-                    break
-                if not parse_house(root, year, number, url):
-                    break
-                cursor = number
-                store.set_meta("house_official_cursor", cursor)
-            collect_house_floor_decisions()
-            store.source("House Clerk", "connected", f"Latest official roll {cursor}")
+            include_older = not older_checked or time.monotonic() - older_checked >= 300
+            status, detail = poll_official("house", dt.datetime.now(ZoneInfo("America/New_York")).year, include_older)
+            if include_older:
+                older_checked = time.monotonic()
+            if is_open:
+                collect_house_floor_decisions()
+            store.source("House Clerk", status, detail)
         except Exception as exc:
             store.source("House Clerk", "retrying", str(exc)[:150])
-        time.sleep(20)
+        time.sleep(20 if is_open else 300)
 
 
 
