@@ -865,7 +865,7 @@ def collect_house_floor_decisions():
                                "at": at, "source": url})
 
 
-def parse_house(root: ET.Element, year: int, number: int, url: str):
+def parse_house(root: ET.Element, year: int, number: int, url: str, *, backfill=False):
     meta = root.find("vote-metadata")
     congress, session = congress_session(year)
     if (root.tag != "rollcall-vote" or meta is None or meta.findtext("rollcall-num") != str(number)
@@ -882,7 +882,7 @@ def parse_house(root: ET.Element, year: int, number: int, url: str):
         if any(value < 0 for value in values):
             raise ValueError("Negative House count")
         return values
-    if totals is not None:
+    if totals is not None and backfill:
         try:
             counts(totals)
         except (TypeError, ValueError):
@@ -980,7 +980,7 @@ def parse_house(root: ET.Element, year: int, number: int, url: str):
         fields["nays"] = nay
     elif nay is None:
         clear_fields.append("nays")
-    store.upsert_vote(key, backfill=True, clear_fields=tuple(dict.fromkeys(clear_fields)), **fields)
+    store.upsert_vote(key, backfill=backfill, clear_fields=tuple(dict.fromkeys(clear_fields)), **fields)
     event_fields = {"source": url, "label": "Official",
                     "occurred_at": final_at, "time_kind": "official"}
     wording = f"House roll {number} recorded"
@@ -989,7 +989,7 @@ def parse_house(root: ET.Element, year: int, number: int, url: str):
     if yea is not None and nay is not None and not nonbinary:
         event_fields["yeas"] = yea
         event_fields["nays"] = nay
-    store.event("official", "House", key, wording, backfill=True, **event_fields)
+    store.event("official", "House", key, wording, backfill=backfill, **event_fields)
     return True
 
 
@@ -999,7 +999,7 @@ def reconcile_house(year):
     def ingest(number):
         url = f"https://clerk.house.gov/evs/{year}/roll{number:03d}.xml"
         root = ET.fromstring(fetch(url))
-        if not parse_house(root, year, number, url):
+        if not parse_house(root, year, number, url, backfill=True):
             raise ValueError(f"Unable to parse House {year} roll {number}")
 
     return reconcile_official("house", (year,), numbers, ingest)
