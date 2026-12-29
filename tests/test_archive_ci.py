@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from scripts.ci_routing import should_deploy
-from scripts.validate_archive import validate_archive
+from scripts.validate_archive import validate_archive, validate_history
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,6 +93,39 @@ class ArchiveValidationTests(unittest.TestCase):
                 self.invalid()
                 self.path.write_text(json.dumps(record))
 
+    def test_base_history_cannot_be_removed_or_rewritten(self):
+        git = lambda *args: subprocess.check_output(["git", "-C", self.tmp.name, *args], text=True).strip()
+        git("init", "-q")
+        git("config", "user.email", "test@example.invalid")
+        git("config", "user.name", "Test")
+        git("add", "data")
+        git("commit", "-qm", "base")
+        base = git("rev-parse", "HEAD")
+        cwd = os.getcwd()
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(self.tmp.name)
+        validate_history(self.root, base)
+        original = json.loads(self.path.read_text())
+        changed = copy.deepcopy(original)
+        changed["vote"]["result"] = "Corrected"
+        self.path.write_text(json.dumps(changed))
+        with self.assertRaisesRegex(ValueError, "missing previous version"):
+            validate_history(self.root, base)
+        changed["revisions"] = [{"superseded_at": "2026-12-18T00:00:00Z",
+                                  "vote": original["vote"], "events": original["events"]}]
+        self.path.write_text(json.dumps(changed))
+        validate_archive(self.root)
+        validate_history(self.root, base)
+        changed["revisions"][0]["vote"]["result"] = "Rewritten"
+        self.path.write_text(json.dumps(changed))
+        with self.assertRaisesRegex(ValueError, "previous version changed"):
+            validate_history(self.root, base)
+        self.path.write_text(json.dumps(original))
+        day_index = self.root / "2026-12-17/index.json"
+        self.update(day_index, lambda r: r["votes"].pop(0))
+        with self.assertRaisesRegex(ValueError, "archived vote removed"):
+            validate_history(self.root, base)
+
 
 class RoutingTests(unittest.TestCase):
     def test_pr_push_and_dispatch_routing_with_git_fixtures(self):
@@ -128,6 +161,18 @@ class RoutingTests(unittest.TestCase):
                     self.assertEqual(should_deploy("push", base, head), expected)
             self.assertTrue(should_deploy("workflow_dispatch", "", head))
             self.assertTrue(should_deploy("push", "0" * 40, head))
+            git("reset", "--hard", "-q", base)
+            (Path(tmp) / "app").write_text("first commit")
+            git("add", ".")
+            git("commit", "-qm", "code")
+            (Path(tmp) / "data/a").write_text("second commit")
+            git("add", ".")
+            git("commit", "-qm", "archive")
+            self.assertTrue(should_deploy("push", base, git("rev-parse", "HEAD")))
+            git("reset", "--hard", "-q", base)
+            git("mv", "app", "data/app")
+            git("commit", "-qm", "move code into data")
+            self.assertTrue(should_deploy("push", base, git("rev-parse", "HEAD")))
 
     def test_workflow_keeps_required_check_and_guards_deploy(self):
         workflow = (ROOT / ".github/workflows/deploy.yml").read_text()

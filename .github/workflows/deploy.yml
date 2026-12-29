@@ -27,6 +27,8 @@ jobs:
           AFTER: ${{ github.sha }}
         run: python3 scripts/ci_routing.py
       - run: python3 scripts/validate_archive.py data
+        env:
+          ARCHIVE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

@@ -3,8 +3,10 @@
 
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 from urllib.parse import urlsplit
 
@@ -49,12 +51,15 @@ def validate_vote(vote, events, key, day):
     house = match.group(1) is not None
     chamber = "House" if house else "Senate"
     roll = int(match.group(2) if house else match.group(5))
+    canonical = f"house-{match.group(1)}-{roll}" if house else f"senate-{int(match.group(3))}-{int(match.group(4))}-{roll}"
+    require(key == canonical, f"{key}: noncanonical key")
     require(vote.get("key") == key and vote.get("chamber") == chamber, f"{key}: vote identity mismatch")
     require(type(vote.get("roll_number")) is int and vote["roll_number"] == roll and roll > 0, f"{key}: roll mismatch")
     require(vote.get("status") == "final", f"{key}: vote is not final")
     require(vote.get("tally_label") in ("Official roll call", "Official Clerk roll call"), f"{key}: tally is not an official roll call")
     require(isinstance(vote.get("measure"), str), f"{key}: invalid measure")
-    require(timestamp(vote.get("final_at")).astimezone(dt.timezone.utc).date().isoformat() == day, f"{key}: final date mismatch")
+    final_day = timestamp(vote.get("final_at")).astimezone(dt.timezone.utc).date().isoformat()
+    require(day is None or final_day == day, f"{key}: final date mismatch")
     source = vote.get("final_source")
     require(isinstance(source, str), f"{key}: missing official source")
     url = urlsplit(source)
@@ -113,7 +118,7 @@ def validate_archive(root):
                 require(isinstance(revision, dict), f"{key}: invalid revision")
                 when = timestamp(revision.get("superseded_at"))
                 require(previous_time is None or when >= previous_time, f"{key}: revisions out of order")
-                validate_vote(revision.get("vote"), revision.get("events"), key, day)
+                validate_vote(revision.get("vote"), revision.get("events"), key, None)
                 content = (revision["vote"], revision["events"])
                 require(content != previous_content, f"{key}: duplicate revision")
                 previous_content, previous_time = content, when
@@ -123,8 +128,41 @@ def validate_archive(root):
     return len(keys)
 
 
+def validate_history(root, base):
+    if not base or set(base) == {"0"}:
+        return
+    subprocess.run(["git", "cat-file", "-e", f"{base}^{{commit}}"], check=True)
+
+    def show(path):
+        return subprocess.check_output(["git", "show", f"{base}:data/{path}"])
+
+    exists = subprocess.run(["git", "cat-file", "-e", f"{base}:data/index.json"], check=False)
+    if exists.returncode:
+        return
+    current = {}
+    for day in read(Path(root) / "index.json")["days"]:
+        for item in read(Path(root) / day["path"])["votes"]:
+            current[item["key"]] = read(Path(root) / item["path"])
+    for day in json.loads(show("index.json"))["days"]:
+        for item in json.loads(show(day["path"]))["votes"]:
+            key = item["key"]
+            require(key in current, f"{key}: archived vote removed")
+            old = json.loads(show(item["path"]))
+            new = current[key]
+            old_revisions = old.get("revisions", [])
+            new_revisions = new.get("revisions", [])
+            require(new_revisions[:len(old_revisions)] == old_revisions, f"{key}: revision history changed")
+            old_content = (old["vote"], old["events"])
+            if old_content != (new["vote"], new["events"]):
+                require(len(new_revisions) > len(old_revisions), f"{key}: missing previous version")
+                prior = new_revisions[len(old_revisions)]
+                require((prior["vote"], prior["events"]) == old_content, f"{key}: previous version changed")
+
+
 if __name__ == "__main__":
     try:
-        print(f"Archive valid: {validate_archive(sys.argv[1])} votes")
-    except (ValueError, OSError, TypeError, IndexError) as exc:
+        count = validate_archive(sys.argv[1])
+        validate_history(sys.argv[1], os.environ.get("ARCHIVE_BASE", ""))
+        print(f"Archive valid: {count} votes")
+    except (ValueError, OSError, TypeError, IndexError, KeyError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Archive invalid: {exc}")
