@@ -1,0 +1,11 @@
+# Official opening-day fixtures
+
+Retrieved HTTP 200 directly from the official House Clerk and Senate LIS XML endpoints on December 29, 2026. These are public source XML copies, not generated controls. This branch is fixture-only; do not merge it on its own or deploy anything.
+
+- `clerk-2025-roll001.xml`, `002`, `003`: https://clerk.house.gov/evs/2025/roll001.xml , https://clerk.house.gov/evs/2025/roll002.xml , https://clerk.house.gov/evs/2025/roll003.xml . Quorum 433 Present/2 Not Voting; Speaker Johnson (LA) 218, Jeffries 215, Emmer 1; ordinary procedural 216 Yea, 210 Nay, 8 Not Voting.
+- `clerk-2023-roll018.xml`, `019`, `020`: https://clerk.house.gov/evs/2023/roll018.xml , https://clerk.house.gov/evs/2023/roll019.xml , https://clerk.house.gov/evs/2023/roll020.xml . The XML for 018 contains vote-result McCarthy even though the official web detail's result field was blank; this is source-representation disagreement, not proof a Speaker was elected at roll 18. Preserve the exact source field, counts and vote identity; never infer an outcome. Use a separately labeled synthetic blank-result variant to test absent/null results. 019 is ordinary Failed; 020 contains McCarthy. Do not deduplicate these ballots.
+- `senate-119-2-roll315.xml`: https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00315.xml (cloture 92–7, Dec. 17, 2026). `316`: https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00316.xml (Veto Overridden).
+- `senate-116-2-roll291.xml`: https://www.senate.gov/legislative/LIS/roll_call_votes/vote1162/vote_116_2_00291.xml (Jan. 1, 2021, outgoing session).
+- `senate-119-1-roll001.xml`: https://www.senate.gov/legislative/LIS/roll_call_votes/vote1191/vote_119_1_00001.xml (Jan. 9, 2025, incoming session).
+   
+Use the exact content for parser/detail replay. For index/menu/network conditions, use clearly labeled synthetic controls reproducing official identity and ordering, not a fabricated actual official vote. Fixture source copies are not evidence that any patch or replay has passed. Review #16/#17 changes together in isolated test state.
