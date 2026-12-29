@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import datetime as dt
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -152,13 +154,19 @@ def _verify_detail(url: str, identity: str, chamber: str, vote: dict,
 
     if vote.get("chamber") != chamber or int(vote.get("roll_number") or -1) != int(identity.split("-")[-1]):
         return False
+    verified_counts = 0
     for field, value in values.items():
-        if value is not None and vote.get(field) is not None:
+        if vote.get(field) is not None:
+            if value is None:
+                return False
             try:
                 if int(value) != int(vote[field]):
                     return False
             except (TypeError, ValueError):
                 return False
+            verified_counts += 1
+    if not verified_counts:
+        return False
     saved_members = vote.get("members") or {}
     if saved_members:
         if set(saved_members) != set(source_members):
@@ -167,6 +175,219 @@ def _verify_detail(url: str, identity: str, chamber: str, vote: dict,
             if _choice(member.get("choice", "")) != _choice(source_members[member_id]):
                 return False
     return True
+
+
+def _refreshed_vote(vote: dict, identity: str, detail: bytes) -> dict | None:
+    source_url = vote.get("final_source") or vote.get("source")
+    if _official_url(source_url or "") != (identity, vote.get("chamber")):
+        return None
+    try:
+        root = ET.fromstring(detail)
+    except ET.ParseError:
+        return None
+    updated = dict(vote)
+    if vote["chamber"] == "House":
+        metadata = root.find("vote-metadata")
+        totals = root.find("./vote-metadata/vote-totals/totals-by-vote")
+        if metadata is None or totals is None:
+            return None
+        year, roll = identity.split("-")[1:]
+        if metadata.findtext("rollcall-num") != str(int(roll)):
+            return None
+        if metadata.findtext("congress-num") and int(metadata.findtext("congress-num")) != (int(year) - 1789) // 2 + 1:
+            return None
+        fields = {
+            "yeas": "yea-total", "nays": "nay-total",
+            "present": "present-total", "absent": "not-voting-total",
+        }
+        source_members = {}
+        for node in root.findall("./vote-data/recorded-vote"):
+            legislator = node.find("legislator")
+            if legislator is not None:
+                member_id = legislator.attrib.get("name-id") or (legislator.text or "")
+                source_members[member_id] = _text(node, "vote") or "Not Voting"
+        result = metadata.findtext("vote-result")
+        vote_type = _text(metadata, "vote-type")
+    else:
+        congress, session, roll = identity.split("-")[1:]
+        source_congress = _text(root, ".//congress")
+        source_session = _text(root, ".//session")
+        source_roll = _text(root, ".//vote_number") or _text(root, ".//vote-number")
+        if source_congress and not re.search(rf"\b{congress}(?:st|nd|rd|th)?\b", source_congress, re.I):
+            return None
+        if source_session and not re.search(rf"\b{session}(?:st|nd|rd|th)?\b", source_session, re.I):
+            return None
+        if not source_roll or re.sub(r"\D", "", source_roll) != roll:
+            return None
+        fields = {
+            "yeas": "yeas", "nays": "nays",
+            "present": "present", "absent": "absent",
+        }
+        source_members = {}
+        for node in root.findall(".//members/member"):
+            member_id = _text(node, "lis_member_id")
+            if member_id:
+                source_members[member_id] = _text(node, "vote_cast") or "Not Voting"
+        result = _text(root, ".//vote_result")
+        vote_type = None
+        totals = root.find(".//count")
+        if totals is None:
+            return None
+    for field, source_field in fields.items():
+        value = _text(totals, source_field)
+        if value is not None:
+            try:
+                updated[field] = int(value)
+            except ValueError:
+                return None
+    if result:
+        updated["result"] = result
+    if vote_type:
+        updated["vote_type"] = vote_type
+    if source_members:
+        old_members = vote.get("members") or {}
+        updated["members"] = {
+            member_id: {
+                **old_members.get(member_id, {"id": member_id}),
+                "id": member_id,
+                "choice": choice,
+            }
+            for member_id, choice in source_members.items()
+        }
+        if "choice_totals" in vote:
+            updated["choice_totals"] = dict(sorted(Counter(source_members.values()).items()))
+    return updated
+
+
+def revalidate_known(source: Path = SOURCE, detail_fetcher=fetch_detail, limit: int = 20,
+                     interval_seconds: int = 300) -> int:
+    """Recheck a bounded rotating batch of previously committed official identities."""
+    now = dt.datetime.now(dt.timezone.utc)
+    cutoff = (now - dt.timedelta(seconds=interval_seconds)).isoformat(timespec="seconds")
+    with sqlite3.connect(source) as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS official_revalidation (
+                official_identity TEXT PRIMARY KEY, checked_at TEXT NOT NULL,
+                detail_sha256 TEXT NOT NULL
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS official_revalidation_cursor (
+                singleton INTEGER PRIMARY KEY CHECK (singleton=1),
+                last_identity TEXT NOT NULL
+            )
+        """)
+        db.execute(
+            "INSERT OR IGNORE INTO official_revalidation_cursor(singleton,last_identity) VALUES (1,'')")
+        last_identity = db.execute(
+            "SELECT last_identity FROM official_revalidation_cursor WHERE singleton=1"
+        ).fetchone()[0]
+        query = """
+            SELECT s.id,s.recorded_at,s.vote_key,s.payload
+            FROM vote_snapshots s
+            WHERE json_extract(s.payload,'$.official_identity') IS NOT NULL
+              AND s.id=(SELECT MAX(s2.id) FROM vote_snapshots s2
+                        WHERE json_extract(s2.payload,'$.official_identity')=
+                              json_extract(s.payload,'$.official_identity'))
+              AND json_extract(s.payload,'$.official_identity') {cursor_op} ?
+              AND NOT EXISTS (SELECT 1 FROM official_revalidation r
+                              WHERE r.official_identity=json_extract(s.payload,'$.official_identity')
+                                AND r.checked_at>=?)
+            ORDER BY COALESCE((SELECT checked_at FROM official_revalidation r
+                               WHERE r.official_identity=json_extract(s.payload,'$.official_identity')),''),
+                     json_extract(s.payload,'$.official_identity')
+            LIMIT ?
+        """
+        rows = list(db.execute(query.format(cursor_op=">"), (last_identity, cutoff, limit)))
+        if len(rows) < limit:
+            rows.extend(db.execute(
+                query.format(cursor_op="<="), (last_identity, cutoff, limit - len(rows))))
+        changed = 0
+        for row_id, recorded_at, stored_key, payload in rows:
+            vote = json.loads(payload)
+            identity = vote["official_identity"]
+            url = vote.get("final_source") or vote.get("source")
+            if _official_url(url or "") != (identity, vote.get("chamber")):
+                with db:
+                    db.execute(
+                        "UPDATE official_revalidation_cursor SET last_identity=? WHERE singleton=1",
+                        (identity,),
+                    )
+                continue
+            try:
+                detail = detail_fetcher(url)
+                refreshed = _refreshed_vote(vote, identity, detail)
+                if refreshed is None:
+                    refreshed = vote
+            except (OSError, ValueError, ET.ParseError, urllib.error.URLError):
+                with db:
+                    db.execute(
+                        "UPDATE official_revalidation_cursor SET last_identity=? WHERE singleton=1",
+                        (identity,),
+                    )
+                continue
+            digest = hashlib.sha256(detail).hexdigest()
+            stable = lambda item: {
+                key: value for key, value in item.items()
+                if key not in {"created", "updated_at", "started_at", "official_identity",
+                               "official_pair_id", "official_evidence"}
+            }
+            if stable(refreshed) != stable(vote):
+                evidence = {
+                    "url": url, "observed_at": now.isoformat(timespec="seconds"),
+                    "sha256": digest, "detail": detail.decode("utf-8", "replace"),
+                }
+                previous_pair_id = vote.get("official_pair_id")
+                digest_input = json.dumps({
+                    "identity": identity, "previous_pair_id": previous_pair_id,
+                    "vote": stable(refreshed), "evidence_sha256": digest,
+                }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                pair_id = hashlib.sha256(digest_input.encode()).hexdigest()
+                refreshed.update({
+                    "official_identity": identity, "official_pair_id": pair_id,
+                    "official_evidence": evidence,
+                })
+                with db:
+                    db.execute(
+                        "INSERT INTO official_publication_queue"
+                        "(pair_id,official_identity,vote_key,created_at,previous_pair_id,evidence_json) "
+                        "VALUES (?,?,?,?,?,?)",
+                        (pair_id, identity, stored_key, evidence["observed_at"], previous_pair_id,
+                         json.dumps(evidence, ensure_ascii=False)),
+                    )
+                    event = {
+                        "id": f"revalidation-{pair_id}", "kind": "correction",
+                        "chamber": vote["chamber"], "vote_key": stored_key,
+                        "text": f"Official source correction for {identity}",
+                        "time": evidence["observed_at"], "occurred_at": vote.get("final_at"),
+                        "time_kind": "official", "source": url, "label": "Official correction",
+                        "yeas": refreshed.get("yeas"), "nays": refreshed.get("nays"),
+                        "official_identity": identity, "official_pair_id": pair_id,
+                        "official_evidence_sha256": digest,
+                    }
+                    db.execute(
+                        "INSERT INTO vote_snapshots(recorded_at,vote_key,payload) VALUES (?,?,?)",
+                        (evidence["observed_at"], stored_key,
+                         json.dumps(refreshed, ensure_ascii=False)),
+                    )
+                    db.execute(
+                        "INSERT INTO vote_events(recorded_at,chamber,vote_key,payload) VALUES (?,?,?,?)",
+                        (evidence["observed_at"], vote["chamber"], stored_key,
+                         json.dumps(event, ensure_ascii=False)),
+                    )
+                changed += 1
+            with db:
+                db.execute(
+                    "INSERT INTO official_revalidation(official_identity,checked_at,detail_sha256) "
+                    "VALUES (?,?,?) ON CONFLICT(official_identity) DO UPDATE SET "
+                    "checked_at=excluded.checked_at,detail_sha256=excluded.detail_sha256",
+                    (identity, now.isoformat(timespec="seconds"), digest),
+                )
+                db.execute(
+                    "UPDATE official_revalidation_cursor SET last_identity=? WHERE singleton=1",
+                    (identity,),
+                )
+    return changed
 
 
 def _read_archive(data_dir: Path):
@@ -222,14 +443,13 @@ def _readonly_db(source: Path):
 
 
 def export(source: Path = SOURCE, data_dir: Path = DATA, detail_fetcher=fetch_detail):
-    """Export verified pending identities from one consistent committed DB view."""
+    """Export each verified, committed official transition in queue order."""
     db = _readonly_db(source)
     db.row_factory = sqlite3.Row
     try:
         db.execute("BEGIN")
-        pending = list(db.execute(
-            "SELECT pair_id,official_identity,vote_key FROM official_publication_queue "
-            "WHERE published_at IS NULL ORDER BY created_at,pair_id"
+        queue = list(db.execute(
+            "SELECT rowid AS queue_order,* FROM official_publication_queue ORDER BY rowid"
         ))
         snapshots = {}
         for row in db.execute("SELECT id,recorded_at,vote_key,payload FROM vote_snapshots ORDER BY id"):
@@ -237,14 +457,13 @@ def export(source: Path = SOURCE, data_dir: Path = DATA, detail_fetcher=fetch_de
             pair_id = vote.get("official_pair_id")
             identity = vote.get("official_identity")
             if pair_id and identity:
-                snapshots.setdefault(identity, []).append((row["id"], row["recorded_at"], row["vote_key"], vote))
+                snapshots[pair_id] = (row["id"], row["recorded_at"], row["vote_key"], vote)
         events = {}
         for row in db.execute("SELECT id,recorded_at,vote_key,payload FROM vote_events ORDER BY id"):
             event = json.loads(row["payload"])
             pair_id = event.get("official_pair_id")
             if pair_id:
-                events.setdefault(event.get("official_identity"), []).append(
-                    (pair_id, row["recorded_at"], row["vote_key"], event))
+                events[pair_id] = (row["id"], row["recorded_at"], row["vote_key"], event)
         db.commit()
     except Exception:
         db.rollback()
@@ -252,40 +471,50 @@ def export(source: Path = SOURCE, data_dir: Path = DATA, detail_fetcher=fetch_de
         raise
     db.close()
 
-    pending_ids = {row["pair_id"] for row in pending}
-    identities = {row["official_identity"] for row in pending}
-    latest = {identity: max(snapshots.get(identity, []), key=lambda row: row[0])
-              for identity in identities if snapshots.get(identity)}
     root_index, days, indexes, paths_by_key = _read_archive(data_dir)
     changed = 0
     published_pairs = set()
     exported_count = 0
+    history_events = {}
 
-    for identity, (snapshot_id, recorded_at, stored_key, vote) in latest.items():
-        pair_id = vote.get("official_pair_id")
-        if pair_id not in pending_ids:
+    for queue_row in queue:
+        pair_id = queue_row["pair_id"]
+        identity = queue_row["official_identity"]
+        snapshot_row = snapshots.get(pair_id)
+        event_row = events.get(pair_id)
+        if not snapshot_row or not event_row:
+            continue
+        snapshot_id, recorded_at, stored_key, vote = snapshot_row
+        _, event_recorded_at, event_key, official_event = event_row
+        try:
+            evidence = json.loads(queue_row["evidence_json"] or "{}")
+        except (TypeError, ValueError):
             continue
         source_url = vote.get("final_source") or vote.get("source")
         if (vote.get("status") != "final" or vote.get("official_identity") != identity
+                or vote.get("official_pair_id") != pair_id
+                or vote.get("key") != queue_row["vote_key"]
                 or not re.fullmatch(r"(?:house-\d{4}-\d+|senate-\d+-\d+-\d+)", identity)
-                or not _verify_detail(source_url or "", identity, vote.get("chamber"), vote, detail_fetcher)):
+                or official_event.get("official_identity") != identity
+                or official_event.get("official_pair_id") != pair_id
+                or official_event.get("vote_key") != queue_row["vote_key"]
+                or official_event.get("kind") not in {"official", "correction"}
+                or official_event.get("source") != source_url
+                or evidence.get("url") != source_url
+                or not isinstance(evidence.get("detail"), str)
+                or hashlib.sha256(evidence["detail"].encode("utf-8")).hexdigest() != evidence.get("sha256")
+                or vote.get("official_evidence", {}).get("sha256") != evidence.get("sha256")
+                or not _verify_detail(
+                    source_url or "", identity, vote.get("chamber"), vote,
+                    lambda _url, detail=evidence.get("detail", ""): detail.encode("utf-8"),
+                )):
             continue
-        paired_events = [
-            item[3] for item in events.get(identity, [])
-            if item[0] == pair_id and item[2] == stored_key
-            and item[3].get("vote_key") == stored_key
-            and item[3].get("official_identity") == identity
-            and item[3].get("kind") in {"official", "correction"}
-            and item[3].get("source") == source_url
-        ]
-        if not paired_events:
+        if event_key != queue_row["vote_key"]:
             continue
-        eligible_events = [
-            item[3] for item in events.get(identity, [])
-            if item[2] == item[3].get("vote_key")
-            and item[3].get("official_identity") == identity
-            and item[3].get("kind") in {"official", "correction"}
-        ]
+        history_events.setdefault(identity, []).append(official_event)
+        if queue_row["published_at"] is not None:
+            continue
+        eligible_events = history_events[identity]
         sanitized = build_snapshot({
             "votes": [vote],
             "events": eligible_events,
@@ -319,17 +548,23 @@ def export(source: Path = SOURCE, data_dir: Path = DATA, detail_fetcher=fetch_de
             previous = json.loads(record_path.read_text())
         except (OSError, ValueError):
             previous = None
+        prior_transition_ids = previous.get("official_transition_ids", []) if previous else []
+        if pair_id in prior_transition_ids:
+            published_pairs.add(pair_id)
+            exported_count += 1
+            continue
         record = {
             "schema_version": 1,
             "date_utc": archive_day,
             "source_date_utc": source_date,
             "vote": public_vote,
             "events": public_events,
+            "official_transition_ids": [*prior_transition_ids, pair_id],
         }
         if previous:
             revisions = previous.get("revisions", [])
             if previous.get("vote") != public_vote or previous.get("events", []) != public_events:
-                revision_at = next((e.get("time") for e in paired_events if e.get("time")), recorded_at)
+                revision_at = official_event.get("time") or event_recorded_at or recorded_at
                 revisions = [*revisions, {
                     "superseded_at": revision_at,
                     "vote": previous.get("vote"),
@@ -357,8 +592,7 @@ def export(source: Path = SOURCE, data_dir: Path = DATA, detail_fetcher=fetch_de
             "path": f"{archive_day}/index.json",
         }
         paths_by_key[identity] = relative
-        published_pairs.update(row["pair_id"] for row in pending
-                               if row["official_identity"] == identity)
+        published_pairs.add(pair_id)
         exported_count += 1
 
     if exported_count:
@@ -465,15 +699,20 @@ def run_once(push: bool = False, source: Path = SOURCE,
 
 def watch(push: bool = True, source: Path = SOURCE):
     last_run = 0.0
+    last_revalidation = 0.0
     while True:
         try:
             with _readonly_db(source) as db:
                 pending = db.execute(
                     "SELECT 1 FROM official_publication_queue WHERE published_at IS NULL LIMIT 1"
                 ).fetchone()
-            if pending or time.monotonic() - last_run >= 300:
+            reconciliation_due = time.monotonic() - last_run >= 300
+            if pending or reconciliation_due:
                 if pending:
                     time.sleep(2)
+                if time.monotonic() - last_revalidation >= 300:
+                    revalidate_known(source)
+                    last_revalidation = time.monotonic()
                 run_once(push=push, source=source)
                 last_run = time.monotonic()
         except (OSError, sqlite3.Error, subprocess.CalledProcessError, BlockingIOError,

@@ -125,12 +125,20 @@ class Archive:
             CREATE TABLE IF NOT EXISTS official_publication_queue (
                 pair_id TEXT PRIMARY KEY, official_identity TEXT NOT NULL,
                 vote_key TEXT NOT NULL, created_at TEXT NOT NULL,
-                published_at TEXT
+                published_at TEXT, previous_pair_id TEXT,
+                evidence_json TEXT NOT NULL DEFAULT '{}'
             );
             CREATE TABLE IF NOT EXISTS measure_decisions (
                 key TEXT PRIMARY KEY, recorded_at TEXT NOT NULL, payload TEXT NOT NULL
             );
         """)
+        columns = {row[1] for row in self.db.execute(
+            "PRAGMA table_info(official_publication_queue)")}
+        if "previous_pair_id" not in columns:
+            self.db.execute("ALTER TABLE official_publication_queue ADD COLUMN previous_pair_id TEXT")
+        if "evidence_json" not in columns:
+            self.db.execute(
+                "ALTER TABLE official_publication_queue ADD COLUMN evidence_json TEXT NOT NULL DEFAULT '{}'")
         self.db.commit()
 
     def caption(self, session, segment, observed_at, source_url, raw):
@@ -156,53 +164,73 @@ class Archive:
                             (now(), vote["key"], json.dumps(vote)))
             self.db.commit()
 
-    def official_result(self, vote, event, official_identity):
+    def official_result(self, vote, event, official_identity, official_detail):
+        detail = official_detail if isinstance(official_detail, bytes) else official_detail.encode("utf-8")
+        detail_text = detail.decode("utf-8", "replace")
+        evidence = {
+            "url": vote.get("final_source") or vote.get("source"),
+            "observed_at": event["time"],
+            "sha256": hashlib.sha256(detail).hexdigest(),
+            "detail": detail_text,
+        }
         stable_vote = {key: value for key, value in vote.items()
                        if key not in {"created", "updated_at", "started_at",
-                                      "official_identity", "official_pair_id"}}
-        digest_input = json.dumps({"identity": official_identity, "vote": stable_vote},
-                                  ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        pair_id = hashlib.sha256(digest_input.encode()).hexdigest()
-        vote = {**vote, "official_identity": official_identity, "official_pair_id": pair_id}
-        event = {**event, "official_identity": official_identity, "official_pair_id": pair_id}
+                                      "official_identity", "official_pair_id",
+                                      "official_evidence"}}
         with self.lock:
-            previous = None
-            for row in self.db.execute("SELECT payload FROM vote_snapshots ORDER BY id DESC"):
-                candidate = json.loads(row[0])
-                if candidate.get("official_identity") == official_identity:
-                    previous = candidate
-                    break
-            if previous:
-                previous_stable = {key: value for key, value in previous.items()
-                                   if key not in {"created", "updated_at", "started_at",
-                                                  "official_identity", "official_pair_id"}}
-                if previous_stable != stable_vote:
-                    event["kind"] = "correction"
             self.db.execute("BEGIN IMMEDIATE")
             try:
-                inserted = self.db.execute(
-                    "INSERT OR IGNORE INTO official_publication_queue"
-                    "(pair_id,official_identity,vote_key,created_at) VALUES (?,?,?,?)",
-                    (pair_id, official_identity, vote["key"], event["time"])).rowcount
-                if inserted:
-                    self.db.execute("INSERT INTO vote_snapshots(recorded_at,vote_key,payload) VALUES (?,?,?)",
-                                    (now(), vote["key"], json.dumps(vote, ensure_ascii=False)))
-                    self.db.execute("INSERT INTO vote_events(recorded_at,chamber,vote_key,payload) VALUES (?,?,?,?)",
-                                    (event["time"], event["chamber"], event["vote_key"],
-                                     json.dumps(event, ensure_ascii=False)))
-                else:
-                    for row in self.db.execute(
-                            "SELECT payload FROM vote_events WHERE vote_key=? ORDER BY id DESC",
-                            (vote["key"],)):
-                        saved_event = json.loads(row[0])
-                        if saved_event.get("official_pair_id") == pair_id:
-                            event = saved_event
-                            break
+                previous = None
+                for row in self.db.execute("SELECT payload FROM vote_snapshots ORDER BY id DESC"):
+                    candidate = json.loads(row[0])
+                    if candidate.get("official_identity") == official_identity:
+                        previous = candidate
+                        break
+                previous_id = previous.get("official_pair_id") if previous else None
+                previous_stable = ({key: value for key, value in previous.items()
+                                    if key not in {"created", "updated_at", "started_at",
+                                                   "official_identity", "official_pair_id",
+                                                   "official_evidence"}}
+                                   if previous else None)
+                previous_receipt = previous.get("official_evidence", {}).get("sha256") if previous else None
+                if previous_stable == stable_vote and previous_receipt == evidence["sha256"]:
+                    row = self.db.execute(
+                        "SELECT payload FROM vote_events WHERE vote_key=? ORDER BY id DESC",
+                        (vote["key"],)).fetchall()
+                    event = next((json.loads(item[0]) for item in row
+                                  if json.loads(item[0]).get("official_pair_id") == previous_id), event)
+                    self.db.commit()
+                    return previous, event, False
+
+                digest_input = json.dumps({
+                    "identity": official_identity,
+                    "previous_pair_id": previous_id,
+                    "vote": stable_vote,
+                    "evidence_sha256": evidence["sha256"],
+                }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                pair_id = hashlib.sha256(digest_input.encode()).hexdigest()
+                vote = {**vote, "official_identity": official_identity,
+                        "official_pair_id": pair_id, "official_evidence": evidence}
+                if previous_stable is not None and previous_stable != stable_vote:
+                    event["kind"] = "correction"
+                event = {**event, "official_identity": official_identity,
+                         "official_pair_id": pair_id, "official_evidence_sha256": evidence["sha256"]}
+                self.db.execute(
+                    "INSERT INTO official_publication_queue"
+                    "(pair_id,official_identity,vote_key,created_at,previous_pair_id,evidence_json) "
+                    "VALUES (?,?,?,?,?,?)",
+                    (pair_id, official_identity, vote["key"], event["time"], previous_id,
+                     json.dumps(evidence, ensure_ascii=False)))
+                self.db.execute("INSERT INTO vote_snapshots(recorded_at,vote_key,payload) VALUES (?,?,?)",
+                                (now(), vote["key"], json.dumps(vote, ensure_ascii=False)))
+                self.db.execute("INSERT INTO vote_events(recorded_at,chamber,vote_key,payload) VALUES (?,?,?,?)",
+                                (event["time"], event["chamber"], event["vote_key"],
+                                 json.dumps(event, ensure_ascii=False)))
                 self.db.commit()
             except Exception:
                 self.db.rollback()
                 raise
-        return vote, event, bool(inserted)
+        return vote, event, True
 
     def decision(self, decision):
         with self.lock:
@@ -319,7 +347,7 @@ class Store:
                 archive.vote(vote)
             self.save()
 
-    def official_result(self, key, official_identity, **fields):
+    def official_result(self, key, official_identity, official_detail, **fields):
         with self.lock:
             vote_index = next((index for index, v in enumerate(self.value["votes"])
                                if v["key"] == key), None)
@@ -338,7 +366,8 @@ class Store:
                      "occurred_at": vote.get("final_at"), "time_kind": "official",
                      "yeas": vote.get("yeas"), "nays": vote.get("nays")}
             if self.value["mode"] == "live":
-                vote, event, inserted = archive.official_result(vote, event, official_identity)
+                vote, event, inserted = archive.official_result(
+                    vote, event, official_identity, official_detail)
                 current_index = next((index for index, item in enumerate(self.value["votes"])
                                       if item["key"] == key), None)
                 if current_index is None:
@@ -774,6 +803,7 @@ def senate_official_loop():
                 if existing:
                     key = existing["key"]
                 store.official_result(key, f"senate-{congress}-{session}-{number}",
+                                  ET.tostring(root, encoding="unicode"),
                                   chamber="Senate", measure=measure, description=root.findtext("./document/document_title") or "",
                                   question=root.findtext("vote_question_text") or "", status="final", yeas=yea, nays=nay,
                                   present=int(root.findtext("./count/present") or 0), absent=int(root.findtext("./count/absent") or 0),
@@ -856,7 +886,7 @@ def parse_house(root: ET.Element, year: int, number: int, url: str):
     action_time_node = meta.find("action-time")
     action_time = (action_time_node.attrib.get("time-etz") if action_time_node is not None else "") or ""
     final_at = eastern_time(meta.findtext("action-date") or "", action_time, "%d-%b-%Y %H:%M")
-    store.official_result(key, f"house-{year}-{number}",
+    store.official_result(key, f"house-{year}-{number}", ET.tostring(root, encoding="unicode"),
                       chamber="House", measure=measure_in(meta.findtext("legis-num") or "") or meta.findtext("legis-num") or "",
                       description=meta.findtext("vote-desc") or "", question=meta.findtext("vote-question") or "",
                       status="final", yeas=yea, nays=nay, present=int(totals.findtext("present-total") or 0),
