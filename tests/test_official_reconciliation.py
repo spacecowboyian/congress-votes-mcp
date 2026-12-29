@@ -1,12 +1,13 @@
 """Offline official-source reconciliation using isolated collector storage."""
 
 import datetime as dt
+import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
@@ -61,6 +62,8 @@ class OfficialReconciliationTest(unittest.TestCase):
 
     def fetch(self, url, *args, **kwargs):
         self.requests.append(url)
+        if url not in self.responses and url.startswith("https://clerk.house.gov/evs/") and url.endswith(".xml"):
+            raise HTTPError(url, 404, "synthetic not yet published", {}, None)
         response = self.responses[url]
         if isinstance(response, Exception):
             raise response
@@ -82,6 +85,101 @@ class OfficialReconciliationTest(unittest.TestCase):
 
     def snapshots(self):
         return collector.archive.db.execute("SELECT COUNT(*) FROM vote_snapshots").fetchone()[0]
+
+    def test_combined_openings_and_senate_reconciliation_replay(self):
+        self.senate(116, 2, [291])
+        self.senate(117, 1, [])
+        self.assertEqual(collector.poll_official("senate", 2021, True)[0], "connected")
+        self.senate(119, 1, [1])
+        self.assertEqual(collector.reconcile_senate(119, 1)[0], "connected")
+        expected = {
+            (2025, 1): ({"Yea": 0, "Nay": 0, "Present": 433, "Not Voting": 2}, "Passed"),
+            (2025, 2): ({"Johnson (LA)": 218, "Jeffries": 215, "Emmer": 1, "Present": 0, "Not Voting": 0}, "Johnson (LA)"),
+            (2025, 3): ({"Yea": 216, "Nay": 210, "Present": 0, "Not Voting": 8}, "Passed"),
+            (2023, 18): ({"McCarthy": 216, "Jeffries": 212, "Jordan": 2, "Biggs": 2, "Present": 2, "Not Voting": 0}, "McCarthy"),
+            (2023, 19): ({"Yea": 155, "Nay": 279, "Present": 0, "Not Voting": 0}, "Failed"),
+            (2023, 20): ({"McCarthy": 216, "Jeffries": 212, "Present": 6, "Not Voting": 0}, "McCarthy"),
+        }
+        for year, rolls in ((2025, [1, 2, 3]), (2023, [18, 19, 20])):
+            for position in range(1, 4):
+                self.house(year, rolls[:position])
+                self.assertEqual(collector.reconcile_house(year)[0], "connected")
+        self.senate(119, 2, [315, 316])
+        self.assertEqual(collector.reconcile_senate(119, 2)[0], "connected")
+        for (year, number), (choices, result) in expected.items():
+            key = f"house-{year}-{number}"
+            rows = collector.archive.db.execute(
+                "SELECT payload FROM vote_snapshots WHERE vote_key=?", (key,)).fetchall()
+            self.assertEqual(len(rows), 1)
+            vote = json.loads(rows[0][0])
+            self.assertEqual((vote["choice_totals"], vote["result"]), (choices, result))
+            self.assertEqual(vote["final_source"], f"https://clerk.house.gov/evs/{year}/roll{number:03d}.xml")
+            self.assertTrue(vote["members"])
+        self.assertEqual(collector.store.vote("senate-116-2-291")["final_at"], "2021-01-01T13:01-05:00")
+        self.assertEqual(collector.store.vote("senate-119-1-1")["final_at"], "2025-01-09T14:54-05:00")
+        self.assertNotEqual(collector.store.vote("senate-119-2-315")["final_at"],
+                            collector.store.vote("senate-119-2-316")["final_at"])
+        self.assertEqual((collector.store.meta("house_official_cursor"), collector.store.meta("senate_official_cursor")), (383, 340))
+        counts = collector.archive.counts()
+        self.assertEqual((counts["vote_snapshots"], counts["vote_events"]), (10, 10))
+        for _ in range(2):
+            for year in (2023, 2025):
+                self.assertEqual(collector.reconcile_house(year)[0], "connected")
+            for congress, session in ((116, 2), (119, 1), (119, 2)):
+                self.assertEqual(collector.reconcile_senate(congress, session)[0], "connected")
+            self.assertEqual(collector.archive.counts(), counts)
+
+    def test_house_probe_before_index_and_later_listed_once(self):
+        self.house(2025, [])
+        url = "https://clerk.house.gov/evs/2025/roll001.xml"
+        self.responses[url] = (FIXTURES / "clerk-2025-roll001.xml").read_bytes()
+        self.assertEqual(collector.reconcile_house(2025)[0], "connected")
+        self.assertEqual(self.requests.count(url), 1)
+        self.assertEqual(collector.store.meta("house_official_scopes")["2025"]["high_water"], 1)
+        self.assertEqual(self.snapshots(), 1)
+        collector.archive.db.close()
+        collector.archive = collector.Archive()
+        collector.store = collector.Store()
+        self.house(2025, [1])
+        self.assertEqual(collector.reconcile_house(2025)[0], "connected")
+        self.assertEqual(collector.reconcile_house(2025)[0], "connected")
+        self.assertEqual(self.requests.count(url), 1)
+        self.assertEqual((self.snapshots(), collector.archive.counts()["vote_events"]), (1, 1))
+        self.assertNotIn("probe_error", collector.store.meta("house_official_scopes")["2025"])
+
+    def test_house_probe_failures_and_listed_404_are_distinct(self):
+        self.house(2025, [])
+        url = "https://clerk.house.gov/evs/2025/roll001.xml"
+        self.assertEqual(collector.reconcile_house(2025)[0], "connected")
+        for response in (URLError("synthetic outage"), b"<broken", (FIXTURES / "clerk-2025-roll003.xml").read_bytes(),
+                         HTTPError(url, 503, "synthetic outage", {}, None)):
+            self.responses[url] = response
+            status, detail = collector.reconcile_house(2025)
+            self.assertEqual(status, "retrying")
+            self.assertIn("next-roll probe", detail)
+            self.assertEqual(self.snapshots(), 0)
+        self.responses[url] = HTTPError(url, 404, "synthetic missing", {}, None)
+        self.assertEqual(collector.reconcile_house(2025)[0], "connected")
+        self.house(2025, [1])
+        self.responses[url] = HTTPError(url, 404, "synthetic missing", {}, None)
+        status, detail = collector.reconcile_house(2025)
+        self.assertEqual(status, "retrying")
+        self.assertIn("roll 1", detail)
+        self.assertIn("1", collector.store.meta("house_official_scopes")["2025"]["errors"])
+
+    def test_house_candidate_rejects_mismatched_source_identity(self):
+        self.house(2025, [2])
+        url = "https://clerk.house.gov/evs/2025/roll002.xml"
+        original = self.responses[url]
+        for field, value in (("congress", "118"), ("session", "2nd"), ("rollcall-num", "1")):
+            root = ET.fromstring(original)
+            root.find(f"./vote-metadata/{field}").text = value
+            self.responses[url] = ET.tostring(root)
+            self.assertEqual(collector.reconcile_house(2025)[0], "retrying")
+            self.assertEqual(self.snapshots(), 0)
+        self.responses[url] = original
+        self.assertEqual(collector.reconcile_house(2025)[0], "connected")
+        self.assertEqual(collector.store.vote("house-2025-2")["choice_totals"]["Johnson (LA)"], 218)
 
     def test_senate_cold_start_gap_and_idempotence(self):
         self.senate(119, 2, [316, 315])

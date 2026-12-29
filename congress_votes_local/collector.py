@@ -1002,7 +1002,28 @@ def reconcile_house(year):
         if not parse_house(root, year, number, url, backfill=True):
             raise ValueError(f"Unable to parse House {year} roll {number}")
 
-    return reconcile_official("house", (year,), numbers, ingest)
+    status, detail = reconcile_official("house", (year,), numbers, ingest)
+    scopes = json.loads(json.dumps(store.meta("house_official_scopes", {})))
+    state = scopes[str(year)]
+    archived = [identity[2] for identity in archive.official if identity[:2] == ("house", year)]
+    number = max([state["high_water"], *state["seen"], *archived], default=0) + 1
+    try:
+        ingest(number)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            state.pop("probe_error", None)
+        else:
+            state["probe_error"] = f"roll {number}: HTTPError: {exc}"[:180]
+    except Exception as exc:
+        state["probe_error"] = f"roll {number}: {type(exc).__name__}: {exc}"[:180]
+    else:
+        state["seen"] = sorted(set(state["seen"]) | {number})
+        state["high_water"] = max(state["high_water"], number)
+        state.pop("probe_error", None)
+    store.set_meta("house_official_scopes", scopes)
+    if state.get("probe_error"):
+        return "retrying", f"{detail}; next-roll probe {state['probe_error']}"
+    return status, detail
 
 
 def poll_official(chamber, year, include_older):
@@ -1032,9 +1053,12 @@ def poll_official(chamber, year, include_older):
     errors = [detail for status, detail in results if status != "connected"]
     errors.extend(f"{name}: {detail}" for name, detail in source_errors.items())
     for name, state in store.meta(f"{chamber}_official_scopes", {}).items():
-        if tuple(map(int, name.split("-"))) not in scopes and state.get("errors"):
-            errors.append(f"{name}: " + "; ".join(
-                f"roll {number}: {error}" for number, error in state["errors"].items()))
+        if tuple(map(int, name.split("-"))) not in scopes:
+            if state.get("errors"):
+                errors.append(f"{name}: " + "; ".join(
+                    f"roll {number}: {error}" for number, error in state["errors"].items()))
+            if state.get("probe_error"):
+                errors.append(f"{name}: next-roll probe {state['probe_error']}")
     return ("retrying", "; ".join(errors)[:500]) if errors else ("connected", "; ".join(detail for _, detail in results)[:500])
 
 
