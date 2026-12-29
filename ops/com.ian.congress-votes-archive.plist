@@ -2,9 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>com.ian.congress-votes-archive</string>
-  <key>ProgramArguments</key><array><string>/usr/bin/python3</string><string>IAN_HOME/congress-votes-mcp/scripts/archive.py</string><string>--push</string></array>
+  <key>ProgramArguments</key><array><string>/usr/bin/python3</string><string>IAN_HOME/congress-votes-mcp/scripts/archive.py</string><string>--watch</string><string>--push</string></array>
+  <key>EnvironmentVariables</key><dict>
+    <key>CONGRESS_VOTES_DATA_DIR</key><string>IAN_HOME/.local/share/congress-votes</string>
+  </dict>
   <key>RunAtLoad</key><true/>
-  <key>StartInterval</key><integer>3600</integer>
-  <key>StandardOutPath</key><string>IAN_HOME/.local/state/congress-votes-publisher/archive.log</string>
-  <key>StandardErrorPath</key><string>IAN_HOME/.local/state/congress-votes-publisher/archive-error.log</string>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>IAN_HOME/.local/state/congress-votes-archive/archive.log</string>
+  <key>StandardErrorPath</key><string>IAN_HOME/.local/state/congress-votes-archive/archive-error.log</string>
 </dict></plist>

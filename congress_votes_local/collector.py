@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import datetime as dt
+import hashlib
 import html
 from html.parser import HTMLParser
 import json
@@ -121,6 +122,11 @@ class Archive:
                 id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at TEXT NOT NULL,
                 vote_key TEXT NOT NULL, payload TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS official_publication_queue (
+                pair_id TEXT PRIMARY KEY, official_identity TEXT NOT NULL,
+                vote_key TEXT NOT NULL, created_at TEXT NOT NULL,
+                published_at TEXT
+            );
             CREATE TABLE IF NOT EXISTS measure_decisions (
                 key TEXT PRIMARY KEY, recorded_at TEXT NOT NULL, payload TEXT NOT NULL
             );
@@ -149,6 +155,54 @@ class Archive:
             self.db.execute("INSERT INTO vote_snapshots(recorded_at,vote_key,payload) VALUES (?,?,?)",
                             (now(), vote["key"], json.dumps(vote)))
             self.db.commit()
+
+    def official_result(self, vote, event, official_identity):
+        stable_vote = {key: value for key, value in vote.items()
+                       if key not in {"created", "updated_at", "started_at",
+                                      "official_identity", "official_pair_id"}}
+        digest_input = json.dumps({"identity": official_identity, "vote": stable_vote},
+                                  ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        pair_id = hashlib.sha256(digest_input.encode()).hexdigest()
+        vote = {**vote, "official_identity": official_identity, "official_pair_id": pair_id}
+        event = {**event, "official_identity": official_identity, "official_pair_id": pair_id}
+        with self.lock:
+            previous = None
+            for row in self.db.execute("SELECT payload FROM vote_snapshots ORDER BY id DESC"):
+                candidate = json.loads(row[0])
+                if candidate.get("official_identity") == official_identity:
+                    previous = candidate
+                    break
+            if previous:
+                previous_stable = {key: value for key, value in previous.items()
+                                   if key not in {"created", "updated_at", "started_at",
+                                                  "official_identity", "official_pair_id"}}
+                if previous_stable != stable_vote:
+                    event["kind"] = "correction"
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                inserted = self.db.execute(
+                    "INSERT OR IGNORE INTO official_publication_queue"
+                    "(pair_id,official_identity,vote_key,created_at) VALUES (?,?,?,?)",
+                    (pair_id, official_identity, vote["key"], event["time"])).rowcount
+                if inserted:
+                    self.db.execute("INSERT INTO vote_snapshots(recorded_at,vote_key,payload) VALUES (?,?,?)",
+                                    (now(), vote["key"], json.dumps(vote, ensure_ascii=False)))
+                    self.db.execute("INSERT INTO vote_events(recorded_at,chamber,vote_key,payload) VALUES (?,?,?,?)",
+                                    (event["time"], event["chamber"], event["vote_key"],
+                                     json.dumps(event, ensure_ascii=False)))
+                else:
+                    for row in self.db.execute(
+                            "SELECT payload FROM vote_events WHERE vote_key=? ORDER BY id DESC",
+                            (vote["key"],)):
+                        saved_event = json.loads(row[0])
+                        if saved_event.get("official_pair_id") == pair_id:
+                            event = saved_event
+                            break
+                self.db.commit()
+            except Exception:
+                self.db.rollback()
+                raise
+        return vote, event, bool(inserted)
 
     def decision(self, decision):
         with self.lock:
@@ -264,6 +318,38 @@ class Store:
             if self.value["mode"] == "live":
                 archive.vote(vote)
             self.save()
+
+    def official_result(self, key, official_identity, **fields):
+        with self.lock:
+            vote_index = next((index for index, v in enumerate(self.value["votes"])
+                               if v["key"] == key), None)
+            vote = self.value["votes"][vote_index] if vote_index is not None else None
+            if vote is None:
+                vote = {"key": key, "members": {}, "status": "live", "created": now()}
+                self.value["votes"].insert(0, vote)
+            vote.update(fields)
+            vote["updated_at"] = now()
+            vote["official_identity"] = official_identity
+            self.value["votes"] = self.value["votes"][:30]
+            self.value["sequence"] += 1
+            event = {"id": self.value["sequence"], "kind": "official", "chamber": vote["chamber"],
+                     "vote_key": key, "text": f"Official result for {official_identity}",
+                     "time": now(), "source": vote.get("final_source"), "label": "Official",
+                     "occurred_at": vote.get("final_at"), "time_kind": "official",
+                     "yeas": vote.get("yeas"), "nays": vote.get("nays")}
+            if self.value["mode"] == "live":
+                vote, event, inserted = archive.official_result(vote, event, official_identity)
+                current_index = next((index for index, item in enumerate(self.value["votes"])
+                                      if item["key"] == key), None)
+                if current_index is None:
+                    self.value["votes"].insert(0, vote)
+                else:
+                    self.value["votes"][current_index] = vote
+                if inserted:
+                    self.value["events"].insert(0, event)
+                    self.value["events"] = self.value["events"][:700]
+            self.save()
+            return event
 
     def member(self, key, member_id, info):
         with self.lock:
@@ -687,15 +773,13 @@ def senate_official_loop():
                                  v.get("status") == "final" and v["key"].startswith("senate-live-")), None)
                 if existing:
                     key = existing["key"]
-                store.upsert_vote(key, chamber="Senate", measure=measure, description=root.findtext("./document/document_title") or "",
+                store.official_result(key, f"senate-{congress}-{session}-{number}",
+                                  chamber="Senate", measure=measure, description=root.findtext("./document/document_title") or "",
                                   question=root.findtext("vote_question_text") or "", status="final", yeas=yea, nays=nay,
                                   present=int(root.findtext("./count/present") or 0), absent=int(root.findtext("./count/absent") or 0),
                                   source=url, final_source=url, tally_label="Official roll call", members=members,
                                   parties=parties, roll_number=number, result=root.findtext("vote_result") or "",
                                   final_at=final_at, time_basis="Official roll-call time")
-                store.event("official", "Senate", key, f"Official roll call {number}: {yea} aye, {nay} nay",
-                            yeas=yea, nays=nay, source=url, label="Official",
-                            occurred_at=final_at, time_kind="official")
                 store.set_meta("senate_official_cursor", number)
             if not detail_pending:
                 store.source("Senate roll calls", "connected", f"Latest official roll {latest}")
@@ -772,16 +856,14 @@ def parse_house(root: ET.Element, year: int, number: int, url: str):
     action_time_node = meta.find("action-time")
     action_time = (action_time_node.attrib.get("time-etz") if action_time_node is not None else "") or ""
     final_at = eastern_time(meta.findtext("action-date") or "", action_time, "%d-%b-%Y %H:%M")
-    store.upsert_vote(key, chamber="House", measure=measure_in(meta.findtext("legis-num") or "") or meta.findtext("legis-num") or "",
+    store.official_result(key, f"house-{year}-{number}",
+                      chamber="House", measure=measure_in(meta.findtext("legis-num") or "") or meta.findtext("legis-num") or "",
                       description=meta.findtext("vote-desc") or "", question=meta.findtext("vote-question") or "",
                       status="final", yeas=yea, nays=nay, present=int(totals.findtext("present-total") or 0),
                       absent=int(totals.findtext("not-voting-total") or 0), result=meta.findtext("vote-result") or "",
                       source=url, final_source=url, tally_label="Official Clerk roll call", roll_number=number,
                       members=members, parties=parties, final_at=final_at,
                       time_basis="Official Clerk roll-call time")
-    store.event("official", "House", key, f"House roll {number}: {yea} aye, {nay} nay",
-                yeas=yea, nays=nay, source=url, label="Official",
-                occurred_at=final_at, time_kind="official")
     return True
 
 

@@ -1,18 +1,36 @@
 #!/usr/bin/env python3
-"""Export completed public votes from the collector archive to GitHub-ready JSON."""
+"""Export committed official vote results to a reviewable Git branch."""
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fcntl
 import json
+import os
 from pathlib import Path
+from pathlib import PurePosixPath
+import re
 import sqlite3
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = Path.home() / "congress-vote-live/data/archive.sqlite"
+SOURCE = Path(os.environ.get(
+    "CONGRESS_VOTES_DATA_DIR", Path.home() / ".local/share/congress-votes",
+)).expanduser() / "archive.sqlite"
 DATA = ROOT / "data"
+BRANCH = "archive/official-votes"
+STATE = Path(os.environ.get(
+    "CONGRESS_VOTES_ARCHIVE_STATE_DIR",
+    Path.home() / ".local/state/congress-votes-archive",
+)).expanduser()
+WORKTREE = STATE / "worktree"
+LOCK = STATE / "export.lock"
 sys.path.insert(0, str(ROOT / "scripts"))
 from publisher import build_snapshot  # noqa: E402
 
@@ -22,72 +40,459 @@ def write_if_changed(path: Path, content: dict) -> bool:
     if path.exists() and path.read_text() == text:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(text)
+    temporary.replace(path)
     return True
 
 
 def utc_day(value: str) -> str:
     parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt.timezone.utc)
     return parsed.astimezone(dt.timezone.utc).date().isoformat()
 
 
-def export() -> tuple[int, int]:
-    db = sqlite3.connect(f"file:{SOURCE}?mode=ro", uri=True)
-    latest = {}
-    for key, recorded_at, payload in db.execute("SELECT vote_key,recorded_at,payload FROM vote_snapshots ORDER BY id"):
-        latest[key] = (recorded_at, json.loads(payload))
-    all_events = {}
-    for key, payload in db.execute("SELECT vote_key,payload FROM vote_events ORDER BY id"):
-        all_events.setdefault(key, []).append(json.loads(payload))
-    by_day = {}
-    changed = 0
-    for key, (recorded_at, vote) in latest.items():
-        if vote.get("status") != "final":
+def _official_url(url: str) -> tuple[str, str] | None:
+    parsed = urllib.parse.urlsplit(url or "")
+    if parsed.scheme != "https" or parsed.query or parsed.fragment or parsed.port:
+        return None
+    match = re.fullmatch(r"/evs/(\d{4})/roll(\d{1,3})\.xml", parsed.path)
+    if parsed.hostname == "clerk.house.gov" and match:
+        year, roll = match.groups()
+        return f"house-{int(year)}-{int(roll)}", "House"
+    match = re.fullmatch(
+        r"/legislative/LIS/roll_call_votes/vote(\d{3})(\d)/vote_(\d{3})_(\d)_([0-9]{5})\.xml",
+        parsed.path,
+    )
+    if parsed.hostname == "www.senate.gov" and match:
+        congress, session, congress_file, session_file, roll = match.groups()
+        if congress != congress_file or session != session_file:
+            return None
+        return f"senate-{int(congress)}-{int(session)}-{int(roll)}", "Senate"
+    return None
+
+
+def fetch_detail(url: str) -> bytes:
+    host = urllib.parse.urlsplit(url).hostname
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "congress-votes-archive/1.0", "Cache-Control": "no-cache"},
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        if urllib.parse.urlsplit(response.geturl()).hostname != host:
+            raise ValueError("Official detail URL redirected to a different host")
+        return response.read()
+
+
+def _text(root: ET.Element, path: str) -> str | None:
+    node = root.find(path)
+    return " ".join((node.text or "").split()) if node is not None and node.text else None
+
+
+def _choice(value: str) -> str:
+    return {"aye": "yea", "yes": "yea", "no": "nay"}.get(value.strip().lower(), value.strip().lower())
+
+
+def _verify_detail(url: str, identity: str, chamber: str, vote: dict,
+                   fetcher=fetch_detail) -> bool:
+    source_identity = _official_url(url)
+    if source_identity != (identity, chamber):
+        return False
+    try:
+        root = ET.fromstring(fetcher(url))
+    except (OSError, ValueError, ET.ParseError, urllib.error.URLError):
+        return False
+
+    if chamber == "House":
+        metadata = root.find("vote-metadata")
+        totals = root.find("./vote-metadata/vote-totals/totals-by-vote")
+        if metadata is None or totals is None:
+            return False
+        year, roll = identity.split("-")[1:]
+        if metadata.findtext("rollcall-num") != str(int(roll)):
+            return False
+        if metadata.findtext("congress-num") and int(metadata.findtext("congress-num")) != (int(year) - 1789) // 2 + 1:
+            return False
+        values = {
+            "yeas": _text(totals, "yea-total"),
+            "nays": _text(totals, "nay-total"),
+            "present": _text(totals, "present-total"),
+            "absent": _text(totals, "not-voting-total"),
+        }
+        source_members = {}
+        for node in root.findall("./vote-data/recorded-vote"):
+            legislator = node.find("legislator")
+            if legislator is not None:
+                member_id = legislator.attrib.get("name-id") or (legislator.text or "")
+                source_members[member_id] = _text(node, "vote") or "Not Voting"
+    else:
+        congress, session, roll = identity.split("-")[1:]
+        source_congress = _text(root, ".//congress")
+        source_session = _text(root, ".//session")
+        source_roll = _text(root, ".//vote_number") or _text(root, ".//vote-number")
+        if source_congress and not re.search(rf"\b{congress}(?:st|nd|rd|th)?\b", source_congress, re.I):
+            return False
+        if source_session and not re.search(rf"\b{session}(?:st|nd|rd|th)?\b", source_session, re.I):
+            return False
+        if source_roll and re.sub(r"\D", "", source_roll) != roll:
+            return False
+        if not source_roll:
+            return False
+        values = {
+            "yeas": _text(root, ".//count/yeas"),
+            "nays": _text(root, ".//count/nays"),
+            "present": _text(root, ".//count/present"),
+            "absent": _text(root, ".//count/absent"),
+        }
+        source_members = {}
+        for node in root.findall(".//members/member"):
+            member_id = _text(node, "lis_member_id")
+            if member_id:
+                source_members[member_id] = _text(node, "vote_cast") or "Not Voting"
+
+    if vote.get("chamber") != chamber or int(vote.get("roll_number") or -1) != int(identity.split("-")[-1]):
+        return False
+    for field, value in values.items():
+        if value is not None and vote.get(field) is not None:
+            try:
+                if int(value) != int(vote[field]):
+                    return False
+            except (TypeError, ValueError):
+                return False
+    saved_members = vote.get("members") or {}
+    if saved_members:
+        if set(saved_members) != set(source_members):
+            return False
+        for member_id, member in saved_members.items():
+            if _choice(member.get("choice", "")) != _choice(source_members[member_id]):
+                return False
+    return True
+
+
+def _read_archive(data_dir: Path):
+    root_path = data_dir / "index.json"
+    try:
+        root_index = json.loads(root_path.read_text())
+    except (OSError, ValueError):
+        root_index = {"schema_version": 1, "days": []}
+    days = {item.get("date_utc"): item for item in root_index.get("days", [])
+            if isinstance(item, dict) and item.get("date_utc") and item.get("path")}
+    paths_by_key = {}
+    indexes = {}
+    for day, item in days.items():
+        if item["path"] != f"{day}/index.json":
             continue
-        sanitized = build_snapshot({"votes": [vote], "events": all_events.get(key, []), "sources": {}})
+        try:
+            index = json.loads((data_dir / item["path"]).read_text())
+        except (OSError, ValueError):
+            continue
+        if index.get("date_utc") != day or not isinstance(index.get("votes"), list):
+            continue
+        indexes[day] = index
+        days[day] = {
+            "date_utc": day, "vote_count": len(index["votes"]),
+            "path": f"{day}/index.json",
+        }
+        for entry in index.get("votes", []):
+            if isinstance(entry, dict) and entry.get("key") and entry.get("path"):
+                paths_by_key[entry["key"]] = entry["path"]
+    for path in data_dir.glob("????-??-??/index.json"):
+        day = path.parent.name
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or day in indexes:
+            continue
+        try:
+            index = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if index.get("date_utc") != day or not isinstance(index.get("votes"), list):
+            continue
+        indexes[day] = index
+        days[day] = {
+            "date_utc": day, "vote_count": len(index["votes"]),
+            "path": f"{day}/index.json",
+        }
+        for entry in index.get("votes", []):
+            if isinstance(entry, dict) and entry.get("key") and entry.get("path"):
+                paths_by_key[entry["key"]] = entry["path"]
+    return root_index, days, indexes, paths_by_key
+
+
+def _readonly_db(source: Path):
+    return sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
+
+
+def export(source: Path = SOURCE, data_dir: Path = DATA, detail_fetcher=fetch_detail):
+    """Export verified pending identities from one consistent committed DB view."""
+    db = _readonly_db(source)
+    db.row_factory = sqlite3.Row
+    try:
+        db.execute("BEGIN")
+        pending = list(db.execute(
+            "SELECT pair_id,official_identity,vote_key FROM official_publication_queue "
+            "WHERE published_at IS NULL ORDER BY created_at,pair_id"
+        ))
+        snapshots = {}
+        for row in db.execute("SELECT id,recorded_at,vote_key,payload FROM vote_snapshots ORDER BY id"):
+            vote = json.loads(row["payload"])
+            pair_id = vote.get("official_pair_id")
+            identity = vote.get("official_identity")
+            if pair_id and identity:
+                snapshots.setdefault(identity, []).append((row["id"], row["recorded_at"], row["vote_key"], vote))
+        events = {}
+        for row in db.execute("SELECT id,recorded_at,vote_key,payload FROM vote_events ORDER BY id"):
+            event = json.loads(row["payload"])
+            pair_id = event.get("official_pair_id")
+            if pair_id:
+                events.setdefault(event.get("official_identity"), []).append(
+                    (pair_id, row["recorded_at"], row["vote_key"], event))
+        db.commit()
+    except Exception:
+        db.rollback()
+        db.close()
+        raise
+    db.close()
+
+    pending_ids = {row["pair_id"] for row in pending}
+    identities = {row["official_identity"] for row in pending}
+    latest = {identity: max(snapshots.get(identity, []), key=lambda row: row[0])
+              for identity in identities if snapshots.get(identity)}
+    root_index, days, indexes, paths_by_key = _read_archive(data_dir)
+    changed = 0
+    published_pairs = set()
+    exported_count = 0
+
+    for identity, (snapshot_id, recorded_at, stored_key, vote) in latest.items():
+        pair_id = vote.get("official_pair_id")
+        if pair_id not in pending_ids:
+            continue
+        source_url = vote.get("final_source") or vote.get("source")
+        if (vote.get("status") != "final" or vote.get("official_identity") != identity
+                or not re.fullmatch(r"(?:house-\d{4}-\d+|senate-\d+-\d+-\d+)", identity)
+                or not _verify_detail(source_url or "", identity, vote.get("chamber"), vote, detail_fetcher)):
+            continue
+        paired_events = [
+            item[3] for item in events.get(identity, [])
+            if item[0] == pair_id and item[2] == stored_key
+            and item[3].get("vote_key") == stored_key
+            and item[3].get("official_identity") == identity
+            and item[3].get("kind") in {"official", "correction"}
+            and item[3].get("source") == source_url
+        ]
+        if not paired_events:
+            continue
+        eligible_events = [
+            item[3] for item in events.get(identity, [])
+            if item[2] == item[3].get("vote_key")
+            and item[3].get("official_identity") == identity
+            and item[3].get("kind") in {"official", "correction"}
+        ]
+        sanitized = build_snapshot({
+            "votes": [vote],
+            "events": eligible_events,
+            "sources": {},
+        })
         if not sanitized["votes"]:
             continue
-        date = utc_day(vote.get("final_at") or recorded_at)
-        record = {"schema_version": 1, "date_utc": date, "vote": sanitized["votes"][0],
-                  "events": sorted(sanitized["events"], key=lambda item: item.get("occurred_at") or item.get("time") or "")}
-        relative = f"{date}/{key}.json"
-        previous_path = DATA / relative
-        if previous_path.exists():
-            previous = json.loads(previous_path.read_text())
+        public_vote = sanitized["votes"][0]
+        public_vote["key"] = identity
+        for field in ("vote_type", "choice_totals"):
+            if field in vote:
+                public_vote[field] = vote[field]
+        public_events = sorted(sanitized["events"], key=lambda item: (
+            item.get("occurred_at") or item.get("time") or "", item.get("id", 0)))
+        for event in public_events:
+            event["vote_key"] = identity
+
+        source_date = utc_day(vote.get("final_at") or recorded_at)
+        relative = paths_by_key.get(identity, f"{source_date}/{identity}.json")
+        parts = PurePosixPath(relative).parts
+        if (len(parts) != 2 or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", parts[0])
+                or parts[1] != f"{identity}.json"):
+            relative = f"{source_date}/{identity}.json"
+        archive_day = relative.split("/", 1)[0]
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", archive_day):
+            continue
+        if archive_day in days and archive_day not in indexes:
+            continue
+        record_path = data_dir / relative
+        try:
+            previous = json.loads(record_path.read_text())
+        except (OSError, ValueError):
+            previous = None
+        record = {
+            "schema_version": 1,
+            "date_utc": archive_day,
+            "source_date_utc": source_date,
+            "vote": public_vote,
+            "events": public_events,
+        }
+        if previous:
             revisions = previous.get("revisions", [])
-            if previous.get("vote") != record["vote"] or previous.get("events") != record["events"]:
-                revisions = [*revisions, {"superseded_at": recorded_at, "vote": previous.get("vote"),
-                                          "events": previous.get("events", [])}]
+            if previous.get("vote") != public_vote or previous.get("events", []) != public_events:
+                revision_at = next((e.get("time") for e in paired_events if e.get("time")), recorded_at)
+                revisions = [*revisions, {
+                    "superseded_at": revision_at,
+                    "vote": previous.get("vote"),
+                    "events": previous.get("events", []),
+                }]
             if revisions:
                 record["revisions"] = revisions
-        by_day.setdefault(date, []).append({"key": key, "chamber": vote.get("chamber"),
-                                             "measure": vote.get("measure"), "path": relative})
-        changed += write_if_changed(DATA / relative, record)
-    db.close()
-    for date, votes in by_day.items():
-        changed += write_if_changed(DATA / date / "index.json", {"schema_version": 1, "date_utc": date, "votes": sorted(votes, key=lambda item: item["key"])})
-    changed += write_if_changed(DATA / "index.json", {"schema_version": 1, "days": [
-        {"date_utc": date, "vote_count": len(by_day[date]), "path": f"{date}/index.json"}
-        for date in sorted(by_day, reverse=True)]})
-    return changed, sum(map(len, by_day.values()))
+        changed += write_if_changed(record_path, record)
+
+        day_index = indexes.get(archive_day, {
+            "schema_version": 1, "date_utc": archive_day, "votes": [],
+        })
+        entries = {entry.get("key"): entry for entry in day_index.get("votes", [])
+                   if isinstance(entry, dict) and entry.get("key")}
+        entries[identity] = {
+            "key": identity, "chamber": vote.get("chamber"),
+            "measure": vote.get("measure"), "path": relative,
+        }
+        day_index["votes"] = sorted(entries.values(), key=lambda entry: entry["key"])
+        changed += write_if_changed(data_dir / archive_day / "index.json", day_index)
+        indexes[archive_day] = day_index
+        days[archive_day] = {
+            "date_utc": archive_day,
+            "vote_count": len(day_index["votes"]),
+            "path": f"{archive_day}/index.json",
+        }
+        paths_by_key[identity] = relative
+        published_pairs.update(row["pair_id"] for row in pending
+                               if row["official_identity"] == identity)
+        exported_count += 1
+
+    if exported_count:
+        root_index["schema_version"] = 1
+        root_index["days"] = sorted(days.values(), key=lambda item: item["date_utc"], reverse=True)
+        changed += write_if_changed(data_dir / "index.json", root_index)
+    return changed, exported_count, published_pairs
 
 
-def publish():
-    staged = subprocess.check_output(["git", "diff", "--cached", "--name-only"], cwd=ROOT, text=True).splitlines()
+def _run_git(args: list[str], cwd: Path):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def _remote_branch_exists(repository: Path) -> bool:
+    result = subprocess.run(
+        ["git", "ls-remote", "--exit-code", "--heads", "origin", BRANCH],
+        cwd=repository, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if result.returncode not in (0, 2):
+        raise subprocess.CalledProcessError(
+            result.returncode, result.args, output=result.stdout, stderr=result.stderr,
+        )
+    return result.returncode == 0
+
+
+def _local_branch_exists(repository: Path) -> bool:
+    result = subprocess.run(
+        ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{BRANCH}"],
+        cwd=repository, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    return result.returncode == 0
+
+
+def prepare_worktree(repository: Path = ROOT, worktree: Path = WORKTREE):
+    worktree.parent.mkdir(parents=True, exist_ok=True)
+    _run_git(["fetch", "origin", "+refs/heads/main:refs/remotes/origin/main"], repository)
+    exists = worktree.exists() and (worktree / ".git").exists()
+    remote_branch = _remote_branch_exists(repository)
+    if not exists:
+        _run_git(["worktree", "prune"], repository)
+        if _local_branch_exists(repository):
+            _run_git(["worktree", "add", str(worktree), BRANCH], repository)
+        elif remote_branch:
+            _run_git(["fetch", "origin", f"+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}"],
+                     repository)
+            _run_git(["worktree", "add", "-b", BRANCH, str(worktree),
+                      f"origin/{BRANCH}"], repository)
+        else:
+            _run_git(["worktree", "add", "-b", BRANCH, str(worktree),
+                      "origin/main"], repository)
+    if remote_branch:
+        _run_git(["fetch", "origin", f"+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}"],
+                 repository)
+        _run_git(["rebase", f"origin/{BRANCH}"], worktree)
+        _run_git(["merge", "--no-edit", "origin/main"], worktree)
+    else:
+        _run_git(["rebase", "origin/main"], worktree)
+    return worktree
+
+
+def publish(worktree: Path = WORKTREE) -> bool:
+    staged = subprocess.check_output(
+        ["git", "diff", "--cached", "--name-only"], cwd=worktree, text=True,
+    ).splitlines()
     if any(not name.startswith("data/") for name in staged):
         raise RuntimeError("Unrelated staged changes; archive push paused")
-    subprocess.run(["git", "add", "data"], cwd=ROOT, check=True)
-    if subprocess.run(["git", "diff", "--cached", "--quiet", "--", "data"], cwd=ROOT).returncode == 0:
-        return False
-    subprocess.run(["git", "commit", "-m", "Archive completed vote records"], cwd=ROOT, check=True)
-    subprocess.run(["git", "push", "origin", "main"], cwd=ROOT, check=True)
+    _run_git(["add", "data"], worktree)
+    if subprocess.run(["git", "diff", "--cached", "--quiet", "--", "data"],
+                      cwd=worktree).returncode:
+        _run_git(["commit", "-m", "Archive official vote results"], worktree)
+    _run_git(["push", "origin", f"HEAD:refs/heads/{BRANCH}"], worktree)
     return True
+
+
+def acknowledge(source: Path, pair_ids: set[str]):
+    if not pair_ids:
+        return
+    with sqlite3.connect(source) as db:
+        db.executemany(
+            "UPDATE official_publication_queue SET published_at=? WHERE pair_id=?",
+            [(dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), pair_id)
+             for pair_id in pair_ids],
+        )
+
+
+def run_once(push: bool = False, source: Path = SOURCE,
+             detail_fetcher=fetch_detail, repository: Path = ROOT,
+             worktree: Path = WORKTREE):
+    STATE.mkdir(parents=True, exist_ok=True)
+    with LOCK.open("a") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        target = prepare_worktree(repository, worktree) if push else repository
+        changed, total, pair_ids = export(
+            source=source, data_dir=target / "data", detail_fetcher=detail_fetcher,
+        )
+        pushed = publish(target) if push else False
+        if push and pushed:
+            acknowledge(source, pair_ids)
+        print(f"Archive: {total} verified official votes, {changed} changed files, pushed={pushed}",
+              flush=True)
+        return changed, total, pushed
+
+
+def watch(push: bool = True, source: Path = SOURCE):
+    last_run = 0.0
+    while True:
+        try:
+            with _readonly_db(source) as db:
+                pending = db.execute(
+                    "SELECT 1 FROM official_publication_queue WHERE published_at IS NULL LIMIT 1"
+                ).fetchone()
+            if pending or time.monotonic() - last_run >= 300:
+                if pending:
+                    time.sleep(2)
+                run_once(push=push, source=source)
+                last_run = time.monotonic()
+        except (OSError, sqlite3.Error, subprocess.CalledProcessError, BlockingIOError,
+                RuntimeError, ValueError) as exc:
+            detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) and exc.stderr else str(exc)
+            print(f"{dt.datetime.now(dt.timezone.utc).isoformat()} archive retrying: {detail}", flush=True)
+        time.sleep(5)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--push", action="store_true", help="Commit and push changed data files")
+    parser.add_argument("--source", type=Path, default=SOURCE)
+    parser.add_argument("--push", action="store_true",
+                        help=f"publish through the reviewable {BRANCH} branch, never main")
+    parser.add_argument("--watch", action="store_true",
+                        help="watch the durable queue and reconcile every five minutes")
+    parser.add_argument("--once", action="store_true", help="run one export/publish pass")
     args = parser.parse_args()
-    changed, total = export()
-    pushed = publish() if args.push else False
-    print(f"Archive: {total} completed votes, {changed} changed files, pushed={pushed}", flush=True)
+    if args.watch:
+        watch(push=args.push, source=args.source)
+    else:
+        run_once(push=args.push, source=args.source)

@@ -63,3 +63,21 @@ Use `congress-votes-local serve --no-collect` and open the local dashboard. Run 
 The local data remains on your computer. SQLite retains caption segments and observed vote events for later analysis; `/v1/latest.json` is a current snapshot, and `/v1/events.ndjson` is the current event window, not a full archive export. For complete history, query `archive.sqlite` or call `get_vote_timeline` for a known vote key. The feed may be delayed by upstream captions, webcast video, OCR, or official posting. Member-level House votes become available when the Clerk publishes them. This edition requires a computer that stays on during votes; it does not run itself when the computer is asleep.
 
 The optional `scripts/publisher.py` can publish this local collector's sanitized snapshot to an existing Cloudflare Worker. Set `CONGRESS_VOTES_DATA_DIR` to the local storage directory for its process, and keep its `PUBLISH_TOKEN` in a mode-0600 `~/.config/congress-votes-mcp/publisher.env` file outside the repository. The publisher is separate from the dashboard and MCP server.
+
+## Archive exporter rollout and recovery
+
+The archive writer is independent of the collector and Worker publisher. Its tests use temporary SQLite databases, temporary repositories, and synthetic XML; they do not touch the production archive or push to a remote.
+
+After review and merge, install the new source and restart the local collector so its SQLite schema includes the atomic official-result queue. The exporter uses the collector's `CONGRESS_VOTES_DATA_DIR` (default `~/.local/share/congress-votes`); if the collector uses a custom directory, set the same value in the launch agent's `EnvironmentVariables`. Replace `IAN_HOME` in `ops/com.ian.congress-votes-archive.plist` with the checkout's absolute home path, then reload the launch agent (macOS):
+
+```sh
+launchctl bootout "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.ian.congress-votes-archive.plist"
+mkdir -p "$HOME/.local/state/congress-votes-archive"
+cp /absolute/path/to/congress-votes-mcp/ops/com.ian.congress-votes-archive.plist \
+  "$HOME/Library/LaunchAgents/com.ian.congress-votes-archive.plist"
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.ian.congress-votes-archive.plist"
+```
+
+Check `~/.local/state/congress-votes-archive/archive.log` and `archive-error.log`. The watcher polls the durable queue every five seconds, waits two seconds after a new result to debounce related writes, and runs a reconciliation pass at least every five minutes. To run one manual pass, use `python3 scripts/archive.py --once --push`. Inspect and open a PR from `archive/official-votes`; do not change branch protections or deploy archived data directly.
+
+If a push is rejected, leave the state directory and worktree intact. The committed data remains on the local archive branch and the queue remains pending; the watcher rebases against the remote archive branch, merges in `main`, then retries. A rebase/merge conflict or unavailable official detail is reported and retried without acknowledging the queue. Resolve persistent conflicts by reviewing the archive branch and current indexes; do not delete the backlog or force-push. Provisional caption-only finals and legacy rows without the committed pair marker are not eligible for export.
