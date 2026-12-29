@@ -1,3 +1,5 @@
+import { isNonBinaryVote } from "../src/watch.js";
+
 // DOM rendering is separate from the MCP bridge so it can be tested directly.
 export function renderDaily(document, data, selectedDate, selectedChamber, expanded) {
   const $ = id => document.getElementById(id);
@@ -13,6 +15,13 @@ export function renderDaily(document, data, selectedDate, selectedChamber, expan
     const value = vote.final_source || vote.source;
     return typeof value === "string" && value.startsWith("https://") ? value : null;
   }
+  function choiceTotals(vote) {
+    if (isNonBinaryVote(vote)) {
+      return vote.choice_totals && typeof vote.choice_totals === "object" && !Array.isArray(vote.choice_totals)
+        ? Object.entries(vote.choice_totals) : [];
+    }
+    return null;
+  }
   function rememberExpanded() {
     for (const details of document.querySelectorAll("details[data-key]")) {
       if (details.open) expanded.add(details.dataset.key);
@@ -25,23 +34,44 @@ export function renderDaily(document, data, selectedDate, selectedChamber, expan
     line(head, node("strong", `Roll ${vote.roll_number ?? "—"} · ${vote.measure || "Measure pending"}`), node("span", vote.status === "live" ? "Live observation" : "Final", "badge"));
     if (vote.result) head.append(node("span", vote.result, "badge"));
     card.append(head, node("p", vote.description || "Description pending", "description"), node("p", vote.question || "Question pending", "question"));
-    const tally = node("div", null, "tally");
-    line(tally, node("span", `${vote.yeas ?? "—"} yea`, "yea"), node("span", `${vote.nays ?? "—"} nay`, "nay"), node("span", `${vote.present ?? "—"} present`));
-    card.append(tally);
-    const counts = [vote.yeas, vote.nays, vote.present].map(value =>
-      value == null || !Number.isFinite(Number(value)) || Number(value) < 0 ? 0 : Number(value));
-    const total = counts.reduce((sum, count) => sum + count, 0);
-    if (total > 0) {
-      const bar = node("div", null, "vote-bar");
-      bar.setAttribute("role", "img");
-      bar.setAttribute("aria-label", `Recorded vote share: ${counts[0]} yea, ${counts[1]} nay, ${counts[2]} present`);
-      for (const [index, kind] of ["yea", "nay", "present"].entries()) {
-        if (!counts[index]) continue;
-        const segment = node("div", null, `vote-bar-${kind}`);
-        segment.style.flexGrow = String(counts[index]);
-        bar.append(segment);
+    const choices = choiceTotals(vote);
+    if (choices !== null) {
+      const choiceList = node("div", null, "choice-totals");
+      for (const [label, count] of choices) choiceList.append(node("span", `${label}: ${count}`));
+      card.append(choiceList);
+      const total = choices.reduce((sum, [, count]) => sum + count, 0);
+      if (total > 0) {
+        const bar = node("div", null, "vote-bar choice-bar");
+        bar.setAttribute("role", "img");
+        bar.setAttribute("aria-label", `Recorded choices: ${choices.map(([label, count]) => `${label} ${count}`).join(", ")}`);
+        for (const [, count] of choices) {
+          if (!count) continue;
+          const segment = node("div", null, "vote-bar-choice");
+          segment.style.flexGrow = String(count);
+          bar.append(segment);
+        }
+        card.append(bar);
       }
-      card.append(bar);
+      if (!choices.length) card.append(node("div", "No choice totals reported", "meta"));
+    } else {
+      const tally = node("div", null, "tally");
+      line(tally, node("span", `${vote.yeas ?? "—"} yea`, "yea"), node("span", `${vote.nays ?? "—"} nay`, "nay"), node("span", `${vote.present ?? "—"} present`));
+      card.append(tally);
+      const counts = [vote.yeas, vote.nays, vote.present].map(value =>
+        value == null || !Number.isFinite(Number(value)) || Number(value) < 0 ? 0 : Number(value));
+      const total = counts.reduce((sum, count) => sum + count, 0);
+      if (total > 0) {
+        const bar = node("div", null, "vote-bar");
+        bar.setAttribute("role", "img");
+        bar.setAttribute("aria-label", `Recorded vote share: ${counts[0]} yea, ${counts[1]} nay, ${counts[2]} present`);
+        for (const [index, kind] of ["yea", "nay", "present"].entries()) {
+          if (!counts[index]) continue;
+          const segment = node("div", null, `vote-bar-${kind}`);
+          segment.style.flexGrow = String(counts[index]);
+          bar.append(segment);
+        }
+        card.append(bar);
+      }
     }
     const source = safeSource(vote);
     if (source) { const a = node("a", vote.status === "final" ? "Official source" : "Live source (preliminary)"); a.href = source; a.target = "_blank"; a.rel = "noopener"; card.append(a); }

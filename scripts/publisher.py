@@ -20,7 +20,7 @@ DATA = Path(os.environ.get("CONGRESS_VOTES_DATA_DIR", Path.home() / "congress-vo
 STATE = DATA / "live_state.json"
 OUT = Path.home() / ".local/state/congress-votes-publisher"
 CONFIG = Path.home() / ".config/congress-votes-mcp/publisher.env"
-VOTE_FIELDS = {"key", "chamber", "measure", "description", "question", "status", "yeas", "nays", "present", "absent", "result", "source", "final_source", "tally_source", "tally_label", "started_at", "final_at", "updated_at", "created", "duration_seconds", "time_basis", "roll_number", "members", "parties"}
+VOTE_FIELDS = {"key", "chamber", "measure", "description", "question", "status", "yeas", "nays", "present", "absent", "result", "vote_type", "choice_totals", "source", "final_source", "tally_source", "tally_label", "started_at", "final_at", "updated_at", "created", "duration_seconds", "time_basis", "roll_number", "members", "parties"}
 EVENT_FIELDS = {"id", "vote_key", "chamber", "kind", "text", "time", "occurred_at", "time_kind", "source", "label", "yeas", "nays", "member", "party", "state", "choice"}
 def fetch_schedule(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "CongressVoteLive/0.1 (local read-only dashboard)"})

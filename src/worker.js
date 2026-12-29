@@ -56,13 +56,20 @@ function validDay(value) {
   const parsed = new Date(`${value}T12:00:00Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
-function publicVote(vote) { return Object.fromEntries(Object.entries(vote).filter(([key]) => !["members", "parties"].includes(key))); }
+function validChoiceTotals(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const entries = Object.entries(value);
+  return entries.every(([label, count]) => label.trim().length > 0 && Number.isSafeInteger(count) && count >= 0);
+}
+function publicVote(vote) { return { ...vote }; }
 function validateSnapshot(s) {
   if (!s || s.schema_version !== 1 || !Array.isArray(s.votes) || !Array.isArray(s.events) || !Array.isArray(s.active_votes)) return "Invalid schema v1 snapshot";
   if (!dateMs(s.published_at) || !dateMs(s.last_checked_at)) return "Missing or invalid publication/check timestamp";
   if (s.votes.length > 100 || s.events.length > 1000) return "Snapshot exceeds record limits";
   for (const v of s.votes) {
     if (typeof v.key !== "string" || !/^(house|senate)-[a-zA-Z0-9-]{1,80}$/.test(v.key) || !["House", "Senate"].includes(v.chamber) || typeof v.measure !== "string") return "Invalid vote record";
+    if (v.vote_type !== undefined && (typeof v.vote_type !== "string" || v.vote_type.length > 100)) return "Invalid vote type";
+    if (v.choice_totals !== undefined && !validChoiceTotals(v.choice_totals)) return "Invalid choice totals";
     for (const url of [v.source, v.final_source].filter(Boolean)) if (!sourceUrl(url)) return "Invalid vote source URL";
   }
   for (const e of s.events) {
@@ -86,7 +93,7 @@ function freshness(snapshot) {
 }
 function publicSnapshot(snapshot) {
   if (!snapshot) return { schema_version: 1, status: "unavailable", freshness: freshness(null), votes: [], events: [] };
-  return { ...snapshot, freshness: freshness(snapshot) };
+  return { ...snapshot, votes: snapshot.votes.map(publicVote), freshness: freshness(snapshot) };
 }
 function recordFor(vote, snapshot) {
   const events = snapshot.events.filter(e => e.vote_key === vote.key);

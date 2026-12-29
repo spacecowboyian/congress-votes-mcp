@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Script } from "node:vm";
 import { JSDOM } from "jsdom";
-import { ruleForVote, requiredYeas, watchHtml } from "../src/watch.js";
+import { countIfKnown, isNonBinaryVote, ruleForVote, requiredYeas, watchHtml } from "../src/watch.js";
 import { renderDaily } from "../ui/daily-view.js";
 import worker from "../src/worker.js";
 import { widgetHtml } from "../src/generated-widget.js";
@@ -48,13 +48,63 @@ test("House suspension threshold excludes Present and Not Voting", () => {
 test("veto override and ordinary passage use their respective rules", () => {
   assert.equal(requiredYeas(ruleForVote({ chamber: "Senate", question: "On Overriding the Veto H.R. 185" }), 98, 1), 66);
   assert.equal(requiredYeas(ruleForVote({ chamber: "Senate", question: "On Passage" }), 50, 49), 50);
+  assert.equal(ruleForVote({ chamber: "Senate", question: "On Passage", choice_totals: { Yea: 50, Nay: 49 } }).label, "Simple majority required");
+});
+
+test("Speaker choices override the generic YEA-AND-NAY type while binary choice totals remain binary", () => {
+  const speaker = {
+    chamber: "House", question: "On Passage", vote_type: "YEA-AND-NAY",
+    choice_totals: { "Candidate A": 220, "Candidate B": 215 }
+  };
+  assert.equal(isNonBinaryVote(speaker), true);
+  assert.equal(ruleForVote(speaker), null);
+  const binary = { ...speaker, choice_totals: { Yea: 50, Nay: 49, Present: 1, "Not Voting": 2 } };
+  assert.equal(isNonBinaryVote(binary), false);
+  assert.equal(ruleForVote(binary).label, "Simple majority required");
+});
+
+test("missing yea/nay counts stay unknown and do not produce a required-yeas count", async () => {
+  const rule = ruleForVote({ chamber: "House", question: "On Passage", vote_type: "YEA-AND-NAY" });
+  assert.equal(countIfKnown(null), null);
+  assert.equal(countIfKnown(undefined), null);
+  assert.equal(countIfKnown(0), 0);
+  assert.equal(requiredYeas(rule, null, 5), null);
+  assert.equal(requiredYeas(rule, 5, undefined), null);
+
+  const html = watchHtml();
+  const dom = new JSDOM(html, {
+    url: "https://example.test/watch",
+    runScripts: "dangerously",
+    beforeParse(window) {
+      window.fetch = async () => ({
+        ok: true,
+        json: async () => ({
+          votes: [{ key: "house-live", chamber: "House", status: "live", measure: "H.R. 1",
+            question: "On Passage", vote_type: "YEA-AND-NAY", nays: 5 }],
+          events: [], freshness: { status: "current", age_seconds: 1 }
+        })
+      });
+      window.setInterval = () => 1;
+    }
+  });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(dom.window.document.getElementById("yeas").textContent, "—");
+  assert.equal(dom.window.document.getElementById("nays").textContent, "5");
+  assert.match(dom.window.document.getElementById("threshold").textContent, /tally incomplete/);
+  assert.equal(dom.window.document.getElementById("meter").hidden, true);
+  dom.window.close();
 });
 
 test("unknown motions do not get a made-up threshold", () => {
   assert.equal(ruleForVote({ chamber: "Senate", question: "On the Motion to Concur" }), null);
+  assert.equal(ruleForVote({ chamber: "House", question: "On Passage", vote_type: "QUORUM" }), null);
+  assert.equal(ruleForVote({ chamber: "House", question: "On Passage", vote_type: "candidate" }), null);
   assert.equal(requiredYeas(null, 40, 20), null);
   const html = watchHtml();
   assert.match(html, /fetch\('\/v1\/latest\.json'/);
+  assert.match(html, /Recorded choices only; no outcome is predicted/);
+  assert.match(html, /\[hidden\]\s*\{\s*display:\s*none\s*!important/);
+  assert.match(html, /\$\('support'\)\.textContent = ''/);
   assert.doesNotMatch(html, /Replay|\bPause\b|\bPlay\b/);
   assert.doesNotThrow(() => new Script(html.split("<script>")[1].split("</script>")[0]));
 });
@@ -68,7 +118,8 @@ test("watch page is served and advertised by the endpoint directory", async () =
 });
 
 test("MCP watch tool exposes an inline app resource and a text fallback", async () => {
-  const snapshot = { schema_version: 1, published_at: new Date().toISOString(), last_checked_at: new Date().toISOString(), active_votes: ["senate-test"], votes: [{ key: "senate-test", chamber: "Senate", status: "live", measure: "H.R. 185", yeas: 67, nays: 31, members: [{ name: "private" }] }], events: [{ vote_key: "senate-test", kind: "tally", text: "67–31" }], source_status: {} };
+  const memberChoices = [{ name: "Rep Example", vote: "Yea" }];
+  const snapshot = { schema_version: 1, published_at: new Date().toISOString(), last_checked_at: new Date().toISOString(), active_votes: ["senate-test"], votes: [{ key: "senate-test", chamber: "Senate", status: "live", measure: "H.R. 185", yeas: 67, nays: 31, members: memberChoices }], events: [{ vote_key: "senate-test", kind: "tally", text: "67–31" }], source_status: {} };
   const env = { DB: { prepare: () => ({ first: async () => ({ payload: JSON.stringify(snapshot) }) }) } };
   const rpc = async (method, params) => {
     const response = await worker.fetch(new Request("https://example.test/mcp", { method: "POST", headers: { Accept: "application/json, text/event-stream", "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), env);
@@ -90,13 +141,93 @@ test("MCP watch tool exposes an inline app resource and a text fallback", async 
   assert.equal(resource._meta.ui.domain, "https://example.test");
   const result = await rpc("tools/call", { name: "watch_vote", arguments: { chamber: "Senate" } });
   assert.equal(result.structuredContent.votes[0].yeas, 67);
-  assert.equal(result.structuredContent.votes[0].members, undefined);
+  assert.deepEqual(result.structuredContent.votes[0].members, memberChoices);
   assert.match(result.content[0].text, /"yeas":67/);
   const latest = await worker.fetch(new Request("https://example.test/v1/latest.json"), env);
   assert.equal(latest.headers.get("access-control-allow-origin"), "*");
   const preflight = await worker.fetch(new Request("https://example.test/mcp", { method: "OPTIONS", headers: { Origin: "http://localhost:8080", "Access-Control-Request-Method": "POST" } }), { ...env, ALLOWED_ORIGINS: "http://localhost:8080" });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get("access-control-allow-origin"), "http://localhost:8080");
+});
+
+test("non-binary choice totals validate and survive live, daily, single-watch, and archive reads", async () => {
+  const choiceVote = {
+    key: "house-candidate-17", chamber: "House", status: "final", roll_number: 17,
+    measure: "H.R. 185", description: "Candidate selection", question: "On the nomination",
+    vote_type: "candidate", choice_totals: { "Candidate A": 12, "Candidate B": 9, "Present": 1 },
+    members: [{ name: "Rep Example", vote: "Candidate A" }],
+    parties: { "Candidate A": "Independent" },
+    yeas: 0, nays: 0,
+    final_at: "2026-12-17T10:00:00-05:00"
+  };
+  const snapshot = daySnapshot([choiceVote]);
+  const env = mockEnv(snapshot);
+  const latest = await worker.fetch(new Request("https://example.test/v1/latest.json"), env);
+  const latestVote = (await latest.json()).votes[0];
+  assert.equal(latestVote.vote_type, "candidate");
+  assert.deepEqual(latestVote.choice_totals, choiceVote.choice_totals);
+  assert.deepEqual(latestVote.members, choiceVote.members);
+  assert.deepEqual(latestVote.parties, choiceVote.parties);
+  assert.equal(latestVote.yeas, 0);
+  assert.equal(latestVote.nays, 0);
+
+  const daily = (await rpc(env, "tools/call", { name: "watch_votes", arguments: { date: "2026-12-17" } })).structuredContent;
+  assert.equal(daily.votes[0].vote_type, "candidate");
+  assert.deepEqual(daily.votes[0].choice_totals, choiceVote.choice_totals);
+  assert.deepEqual(daily.votes[0].members, choiceVote.members);
+  assert.equal(daily.votes[0].yeas, 0);
+  assert.equal(daily.votes[0].nays, 0);
+  const single = (await rpc(env, "tools/call", { name: "watch_vote", arguments: { vote_key: choiceVote.key } })).structuredContent;
+  assert.equal(single.votes[0].vote_type, "candidate");
+  assert.deepEqual(single.votes[0].choice_totals, choiceVote.choice_totals);
+  assert.deepEqual(single.votes[0].members, choiceVote.members);
+  assert.equal(single.votes[0].yeas, 0);
+  assert.equal(single.votes[0].nays, 0);
+  const timeline = (await rpc(env, "tools/call", { name: "get_vote_timeline", arguments: { vote_key: choiceVote.key } })).structuredContent;
+  assert.deepEqual(timeline.vote.members, choiceVote.members);
+
+  const archived = mockEnv(daySnapshot(), [{ vote_date: "2026-12-17", vote: choiceVote, events: [] }]);
+  const archivedSingle = (await rpc(archived, "tools/call", { name: "watch_vote", arguments: { vote_key: choiceVote.key } })).structuredContent;
+  assert.equal(archivedSingle.votes[0].vote_type, "candidate");
+  assert.deepEqual(archivedSingle.votes[0].choice_totals, choiceVote.choice_totals);
+  assert.deepEqual(archivedSingle.votes[0].members, choiceVote.members);
+  const searchEnv = {
+    DB: {
+      prepare(sql) {
+        return { bind() { return this; },
+          async first() { return sql.includes("live_snapshot") ? { payload: JSON.stringify(daySnapshot()) } : null; },
+          async all() { return { results: [{ payload: JSON.stringify({ vote: choiceVote, events: [] }) }] }; }
+        };
+      }
+    }
+  };
+  const searched = (await rpc(searchEnv, "tools/call", { name: "search_past_votes", arguments: { query: "Nomination" } })).structuredContent;
+  assert.deepEqual(searched.results[0].members, choiceVote.members);
+});
+
+test("snapshot validation checks choice counts and accepts legacy binary fields on candidate/quorum votes", async () => {
+  const stored = [];
+  const env = {
+    PUBLISH_TOKEN: "test-token",
+    DB: {
+      prepare() { return { bind() { return this; }, async first() { return null; } }; },
+      async batch(statements) { stored.push(...statements); }
+    }
+  };
+  const publish = voteRecord => worker.fetch(new Request("https://example.test/v1/latest.json", {
+    method: "PUT", headers: { Authorization: ["Bearer", env.PUBLISH_TOKEN].join(" "), "Content-Type": "application/json" },
+    body: JSON.stringify({ ...daySnapshot([voteRecord]), published_at: "2026-12-17T12:00:00Z" })
+  }), env);
+  const candidate = {
+    key: "senate-candidate-1", chamber: "Senate", status: "final", measure: "Nomination",
+    vote_type: "candidate", choice_totals: { "Candidate A": 4 }
+  };
+  assert.equal((await publish({ ...candidate, choice_totals: { "Candidate A": 1.5 } })).status, 400);
+  assert.equal((await publish({ ...candidate, yeas: 4, nays: 2 })).status, 200);
+  assert.equal((await publish(candidate)).status, 200);
+  assert.equal((await publish({ ...candidate, key: "senate-quorum-1", vote_type: "QUORUM", yeas: 0, nays: 0 })).status, 200);
+  assert.equal((await publish({ ...candidate, vote_type: "" })).status, 200);
+  assert.equal(stored.length, 8);
 });
 
 test("local widget calls its MCP server instead of the public data endpoint", async () => {
