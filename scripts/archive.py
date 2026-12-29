@@ -105,22 +105,48 @@ def _verify_detail(url: str, identity: str, chamber: str, vote: dict,
     except (OSError, ValueError, ET.ParseError, urllib.error.URLError):
         return False
 
+    candidate_verified = False
     if chamber == "House":
         metadata = root.find("vote-metadata")
         totals = root.find("./vote-metadata/vote-totals/totals-by-vote")
-        if metadata is None or totals is None:
+        candidate_totals = root.findall("./vote-metadata/vote-totals/totals-by-candidate")
+        if metadata is None or (totals is None and not candidate_totals):
             return False
         year, roll = identity.split("-")[1:]
         if metadata.findtext("rollcall-num") != str(int(roll)):
             return False
         if metadata.findtext("congress-num") and int(metadata.findtext("congress-num")) != (int(year) - 1789) // 2 + 1:
             return False
-        values = {
-            "yeas": _text(totals, "yea-total"),
-            "nays": _text(totals, "nay-total"),
-            "present": _text(totals, "present-total"),
-            "absent": _text(totals, "not-voting-total"),
-        }
+        values = {}
+        if totals is not None:
+            values = {
+                "yeas": _text(totals, "yea-total") or "0",
+                "nays": _text(totals, "nay-total") or "0",
+                "present": _text(totals, "present-total") or "0",
+                "absent": _text(totals, "not-voting-total") or "0",
+            }
+        else:
+            choices = {}
+            for node in candidate_totals:
+                label = _text(node, "candidate")
+                count = _text(node, "candidate-total")
+                if not label or count is None:
+                    return False
+                try:
+                    choices[label] = int(count)
+                except ValueError:
+                    return False
+            for label, tags in (("Present", ("present-total",)),
+                                ("Not Voting", ("not-voting-total", "absent-total"))):
+                for tag in tags:
+                    count = root.findtext(f"./vote-metadata/vote-totals/{tag}")
+                    if count is not None:
+                        choices[label] = int(count)
+                        break
+            if vote.get("choice_totals") != choices:
+                return False
+            candidate_verified = True
+            values = {"yeas": None, "nays": None, "present": None, "absent": None}
         source_members = {}
         for node in root.findall("./vote-data/recorded-vote"):
             legislator = node.find("legislator")
@@ -141,10 +167,10 @@ def _verify_detail(url: str, identity: str, chamber: str, vote: dict,
         if not source_roll:
             return False
         values = {
-            "yeas": _text(root, ".//count/yeas"),
-            "nays": _text(root, ".//count/nays"),
-            "present": _text(root, ".//count/present"),
-            "absent": _text(root, ".//count/absent"),
+            "yeas": _text(root, ".//count/yeas") or "0",
+            "nays": _text(root, ".//count/nays") or "0",
+            "present": _text(root, ".//count/present") or "0",
+            "absent": _text(root, ".//count/absent") or "0",
         }
         source_members = {}
         for node in root.findall(".//members/member"):
@@ -154,7 +180,7 @@ def _verify_detail(url: str, identity: str, chamber: str, vote: dict,
 
     if vote.get("chamber") != chamber or int(vote.get("roll_number") or -1) != int(identity.split("-")[-1]):
         return False
-    verified_counts = 0
+    verified_counts = int(candidate_verified)
     for field, value in values.items():
         if vote.get(field) is not None:
             if value is None:
@@ -528,7 +554,7 @@ def export(source: Path = SOURCE, data_dir: Path = DATA, detail_fetcher=fetch_de
             if field in vote:
                 public_vote[field] = vote[field]
         public_events = sorted(sanitized["events"], key=lambda item: (
-            item.get("occurred_at") or item.get("time") or "", item.get("id", 0)))
+            item.get("occurred_at") or item.get("time") or "", str(item.get("id", 0))))
         for event in public_events:
             event["vote_key"] = identity
 

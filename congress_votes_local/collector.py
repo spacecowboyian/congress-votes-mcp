@@ -420,18 +420,20 @@ class Store:
                     self.value["votes"].insert(position, vote)
                 else:
                     self.value["votes"].insert(0, vote)
+            self.value["votes"] = self.value["votes"][:30]
             for field in clear_fields:
                 vote.pop(field, None)
             vote.update(fields)
             vote["updated_at"] = now()
             vote["official_identity"] = official_identity
-            self.value["votes"] = self.value["votes"][:30]
             self.value["sequence"] += 1
             event = {"id": self.value["sequence"], "kind": "official", "chamber": vote["chamber"],
                      "vote_key": key, "text": official_text or f"Official result for {official_identity}",
                      "time": now(), "source": vote.get("final_source"), "label": "Official",
-                     "occurred_at": vote.get("final_at"), "time_kind": "official",
-                     "yeas": vote.get("yeas"), "nays": vote.get("nays")}
+                     "occurred_at": vote.get("final_at"), "time_kind": "official"}
+            for tally in ("yeas", "nays"):
+                if vote.get(tally) is not None:
+                    event[tally] = vote[tally]
             if self.value["mode"] == "live":
                 vote, event, inserted = archive.official_result(
                     vote, event, official_identity, official_detail)
@@ -444,9 +446,12 @@ class Store:
                                          if timestamp(existing.get("final_at") or existing.get("updated_at")
                                                       or existing.get("created")) < at),
                                         len(self.value["votes"]))
-                        self.value["votes"].insert(position, vote)
+                        if position < 30:
+                            self.value["votes"].insert(position, vote)
+                            self.value["votes"] = self.value["votes"][:30]
                     else:
                         self.value["votes"].insert(0, vote)
+                        self.value["votes"] = self.value["votes"][:30]
                 else:
                     self.value["votes"][current_index] = vote
                 if inserted:
@@ -459,6 +464,16 @@ class Store:
                     else:
                         self.value["events"].insert(0, event)
                     self.value["events"] = self.value["events"][:700]
+            elif self.value["mode"] != "live":
+                if backfill:
+                    at = timestamp(event.get("occurred_at"))
+                    position = next((i for i, existing in enumerate(self.value["events"])
+                                     if timestamp(existing.get("occurred_at") or existing.get("time")) < at),
+                                    len(self.value["events"]))
+                    self.value["events"].insert(position, event)
+                else:
+                    self.value["events"].insert(0, event)
+                self.value["events"] = self.value["events"][:700]
             self.save()
             return event
 

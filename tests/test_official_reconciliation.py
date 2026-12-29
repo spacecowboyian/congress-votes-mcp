@@ -11,6 +11,10 @@ from urllib.error import HTTPError, URLError
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
+from scripts import archive as archive_exporter
+from scripts import publisher
+from scripts.validate_archive import validate_archive
+
 
 _import_data = tempfile.TemporaryDirectory()
 _old_data = os.environ.get("CONGRESS_VOTES_DATA_DIR")
@@ -128,6 +132,76 @@ class OfficialReconciliationTest(unittest.TestCase):
             for congress, session in ((116, 2), (119, 1), (119, 2)):
                 self.assertEqual(collector.reconcile_senate(congress, session)[0], "connected")
             self.assertEqual(collector.archive.counts(), counts)
+
+        with tempfile.TemporaryDirectory() as output:
+            data = Path(output)
+            changed, exported, pairs = archive_exporter.export(
+                collector.ARCHIVE_FILE, data,
+            )
+            self.assertEqual(exported, 10)
+            self.assertEqual(len(pairs), 10)
+            self.assertEqual(validate_archive(data), 10)
+            archive_exporter.acknowledge(collector.ARCHIVE_FILE, pairs)
+            for key in ("senate-119-2-315", "senate-119-2-316"):
+                self.assertTrue(list(data.glob(f"*/{key}.json")))
+
+            for key, choice_totals, vote_type in (
+                ("house-2025-1", {"Yea": 0, "Nay": 0, "Present": 433, "Not Voting": 2}, "QUORUM"),
+                ("house-2025-2", {"Johnson (LA)": 218, "Jeffries": 215, "Emmer": 1,
+                                  "Present": 0, "Not Voting": 0}, "YEA-AND-NAY"),
+            ):
+                vote = collector.store.vote(key)
+                response = publisher.build_snapshot({
+                    "votes": [vote],
+                    "events": [event for event in collector.store.snapshot()["events"]
+                               if event.get("vote_key") == key],
+                    "sources": {},
+                }, today=dt.date.fromisoformat(vote["final_at"][:10]))
+                public_vote = response["votes"][0]
+                self.assertEqual(public_vote["choice_totals"], choice_totals)
+                self.assertEqual(public_vote["vote_type"], vote_type)
+                self.assertEqual(public_vote["key"], key)
+
+            correction_url = "https://clerk.house.gov/evs/2025/roll003.xml"
+            corrected_root = ET.fromstring(self.responses[correction_url])
+            totals = corrected_root.find("./vote-metadata/vote-totals/totals-by-vote")
+            yea = totals.find("yea-total")
+            nay = totals.find("nay-total")
+            member_vote = next(
+                node.find("vote") for node in corrected_root.findall("./vote-data/recorded-vote")
+                if node.findtext("vote") == "Nay"
+            )
+            member_vote.text = "Yea"
+            yea.text = str(int(yea.text) + 1)
+            nay.text = str(int(nay.text) - 1)
+            corrected_detail = ET.tostring(corrected_root, encoding="utf-8")
+
+            def revalidation_detail(url):
+                if url == correction_url:
+                    return corrected_detail
+                raise URLError("Unavailable in isolated correction replay")
+
+            self.assertEqual(archive_exporter.revalidate_known(
+                collector.ARCHIVE_FILE, revalidation_detail, limit=20,
+            ), 1)
+            _, corrected_count, correction_pairs = archive_exporter.export(
+                collector.ARCHIVE_FILE, data,
+            )
+            self.assertEqual(corrected_count, 1)
+            self.assertEqual(len(correction_pairs), 1)
+            self.assertEqual(validate_archive(data), 10)
+            record = json.loads((data / "2025-01-03" / "house-2025-3.json").read_text())
+            self.assertEqual((record["vote"]["yeas"], record["vote"]["nays"]), (217, 209))
+            self.assertEqual(len(record["revisions"]), 1)
+            self.assertEqual(
+                (record["revisions"][0]["vote"]["yeas"], record["revisions"][0]["vote"]["nays"]),
+                (216, 210),
+            )
+            self.assertEqual(record["revisions"][0]["events"][0]["kind"], "official")
+            archive_exporter.acknowledge(collector.ARCHIVE_FILE, correction_pairs)
+            self.assertEqual(archive_exporter.export(
+                collector.ARCHIVE_FILE, data,
+            )[2], set())
 
     def test_house_probe_before_index_and_later_listed_once(self):
         self.house(2025, [])
