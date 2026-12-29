@@ -1,0 +1,74 @@
+{
+  "fixture_kind": "synthetic metadata for parser/replay tests; not official XML",
+  "limitations": [
+    "Authentic Clerk XML was unavailable for 2025 rolls 003 and 2023 rolls 018-020.",
+    "2025 roll 003 counts/result come from the cited GitHub report, not the raw roll XML; other choice labels are omitted rather than inferred.",
+    "2023 choice totals are independently derived values supplied for testing, not verified against the raw XML. Roll 018 result McCarthy is kept distinct from the web-page display.",
+    "The source URLs are canonical Clerk URLs; unavailable XML has not been synthesized or represented as authentic."
+  ],
+  "blank_result_scenario": {
+    "kind": "synthetic in-memory metadata overlay",
+    "source_fixture": "clerk-2025-roll002.xml",
+    "source": "https://clerk.house.gov/evs/2025/roll002.xml",
+    "result": "",
+    "limitation": "The original fixture XML has result Johnson (LA); the blank overlay only tests preservation and makes no claim about Clerk XML or the Votes web page."
+  },
+  "rolls": [
+    {
+      "year": 2025,
+      "roll_number": 3,
+      "source": "https://clerk.house.gov/evs/2025/roll003.xml",
+      "question": "On Ordering the Previous Question",
+      "result": "Passed",
+      "vote_type": "",
+      "choice_totals": {
+        "Yea": 216,
+        "Nay": 210
+      }
+    },
+    {
+      "year": 2023,
+      "roll_number": 18,
+      "source": "https://clerk.house.gov/evs/2023/roll018.xml",
+      "question": "Election of the Speaker",
+      "result": "McCarthy",
+      "vote_type": "",
+      "choice_totals": {
+        "Biggs": 2,
+        "Jeffries": 212,
+        "Jordan": 2,
+        "McCarthy": 216,
+        "Present": 2,
+        "Not Voting": 0
+      }
+    },
+    {
+      "year": 2023,
+      "roll_number": 19,
+      "source": "https://clerk.house.gov/evs/2023/roll019.xml",
+      "question": "On Motion to Adjourn",
+      "result": "Failed",
+      "vote_type": "",
+      "choice_totals": {
+        "Yea": 155,
+        "Nay": 279,
+        "Present": 0,
+        "Not Voting": 0
+      }
+    },
+    {
+      "year": 2023,
+      "roll_number": 20,
+      "source": "https://clerk.house.gov/evs/2023/roll020.xml",
+      "question": "Election of the Speaker",
+      "result": "McCarthy",
+      "vote_type": "",
+      "choice_totals": {
+        "Jeffries": 212,
+        "McCarthy": 216,
+        "Present": 6,
+        "Not Voting": 0
+      }
+    }
+  ]
+}

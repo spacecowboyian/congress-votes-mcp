@@ -18,7 +18,10 @@ test("one daily widget renders House and Senate cards from one complete tool res
   const { document } = dom.window;
   document.getElementById("date").value = date;
   const expanded = new Set();
-  const three = [vote("house-379", "House", 379), vote("house-380", "House", 380), vote("senate-316", "Senate", 316)];
+  const three = [
+    { ...vote("house-379", "House", 379), choice_totals: { Yea: 415, Nay: 5, Present: 0 } },
+    vote("house-380", "House", 380), vote("senate-316", "Senate", 316)
+  ];
   assert.equal(renderDaily(document, snapshot(three), date, "", expanded), false);
   assert.equal(document.querySelectorAll(".vote-card").length, 3);
   assert.deepEqual([...document.querySelectorAll("h2")].map(x => x.textContent), ["House · 2", "Senate · 1"]);
@@ -57,6 +60,23 @@ test("daily bar includes present votes and omits a chart when no tally exists", 
   assert.equal(document.querySelector(".vote-bar").getAttribute("aria-label"), "Recorded vote share: 405 yea, 7 nay, 1 present");
   renderDaily(document, snapshot([{ ...vote("house-380", "House", 380), yeas: null, nays: null, present: null }]), date, "", new Set());
   assert.equal(document.querySelector(".vote-bar"), null);
+  dom.window.close();
+});
+
+test("candidate and quorum cards show recorded choice labels without yes/no tallies", () => {
+  const dom = new JSDOM(html);
+  const { document } = dom.window;
+  const candidate = {
+    ...vote("house-quorum", "House", 380), vote_type: "QUORUM", yeas: 0, nays: 0,
+    present: 433, choice_totals: { Present: 433, "Not Voting": 2 }
+  };
+  renderDaily(document, snapshot([candidate]), date, "", new Set());
+  const card = document.querySelector(".vote-card");
+  assert.match(card.textContent, /Present: 433/);
+  assert.match(card.textContent, /Not Voting: 2/);
+  assert.doesNotMatch(card.textContent, /\b0 yea\b|\b0 nay\b/);
+  assert.equal(card.querySelector(".tally"), null);
+  assert.equal(card.querySelector(".vote-bar").getAttribute("aria-label"), "Recorded choices: Present 433, Not Voting 2");
   dom.window.close();
 });
 
