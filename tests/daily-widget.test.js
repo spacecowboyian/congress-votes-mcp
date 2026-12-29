@@ -80,6 +80,41 @@ test("candidate and quorum cards show recorded choice labels without yes/no tall
   dom.window.close();
 });
 
+test("official Speaker ballots and intervening ordinary roll remain distinct in the daily widget", async () => {
+  const dom = new JSDOM(html);
+  const { document, DOMParser } = dom.window;
+  const rolls = [];
+  for (const number of [18, 19, 20]) {
+    const xml = await readFile(new URL(`./fixtures/clerk-2023-roll0${number}.xml`, import.meta.url), "utf8");
+    const source = new DOMParser().parseFromString(xml, "text/xml");
+    const text = selector => source.querySelector(selector)?.textContent || "";
+    const candidates = [...source.querySelectorAll("totals-by-candidate")];
+    const totals = candidates.length
+      ? Object.fromEntries(candidates.map(node => [node.querySelector("candidate").textContent, Number(node.querySelector("candidate-total").textContent)]))
+      : Object.fromEntries([["Yea", "yea-total"], ["Nay", "nay-total"], ["Present", "present-total"], ["Not Voting", "not-voting-total"]]
+        .map(([label, tag]) => [label, Number(text(`totals-by-vote > ${tag}`))]));
+    rolls.push({
+      key: `house-2023-${number}`, chamber: "House", roll_number: number, status: "final",
+      vote_type: text("vote-type"), question: text("vote-question"), result: text("vote-result"),
+      choice_totals: totals, final_source: `https://clerk.house.gov/evs/2023/roll0${number}.xml`,
+      ...(candidates.length ? {} : { yeas: totals.Yea, nays: totals.Nay, present: totals.Present }),
+    });
+  }
+  renderDaily(document, snapshot(rolls), date, "", new Set());
+  const cards = [...document.querySelectorAll(".vote-card")];
+  assert.equal(cards.length, 3);
+  assert.match(cards[0].textContent, /Roll 18/);
+  assert.match(cards[0].textContent, /McCarthy: 216/);
+  assert.match(cards[0].textContent, /Jordan: 2/);
+  assert.match(cards[1].textContent, /Roll 19/);
+  assert.match(cards[1].textContent, /155 yea.*279 nay/);
+  assert.match(cards[1].textContent, /Failed/);
+  assert.match(cards[2].textContent, /Roll 20/);
+  assert.match(cards[2].textContent, /Present: 6/);
+  assert.doesNotMatch(cards[0].textContent + cards[2].textContent, /elected/i);
+  dom.window.close();
+});
+
 test("widget shows source failures and keeps an incomplete empty day distinct from no votes", () => {
   const dom = new JSDOM(html);
   const { document } = dom.window;

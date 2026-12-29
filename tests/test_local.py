@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 from congress_votes_local import app, mcp
+from scripts.publisher import build_snapshot
 
 _collector_test_data = tempfile.TemporaryDirectory(prefix="collector-test-data-")
 _old_data_env = os.environ.get("CONGRESS_VOTES_DATA_DIR")
@@ -101,30 +102,6 @@ class HouseCollectorTests(unittest.TestCase):
             accepted = collector.parse_house(root, year, number, source)
         return accepted, store.value
 
-    @staticmethod
-    def synthetic_root(row):
-        root = ET.Element("rollcall-vote")
-        metadata = ET.SubElement(root, "vote-metadata")
-        for field, value in (("rollcall-num", str(row["roll_number"])),
-                             ("vote-question", row["question"]),
-                             ("vote-type", row["vote_type"]),
-                             ("vote-result", row["result"])):
-            ET.SubElement(metadata, field).text = value
-        totals_parent = ET.SubElement(metadata, "vote-totals")
-        vote_labels = {"Yea": "yea-total", "Nay": "nay-total",
-                       "Present": "present-total", "Not Voting": "not-voting-total"}
-        if all(label in vote_labels for label in row["choice_totals"]):
-            totals = ET.SubElement(totals_parent, "totals-by-vote")
-            for label, count in row["choice_totals"].items():
-                ET.SubElement(totals, vote_labels[label]).text = str(count)
-        else:
-            for label, count in row["choice_totals"].items():
-                candidate_totals = ET.SubElement(totals_parent, "totals-by-candidate")
-                ET.SubElement(candidate_totals, "candidate").text = label
-                ET.SubElement(candidate_totals, "candidate-total").text = str(count)
-        ET.SubElement(root, "vote-data")
-        return root
-
     def test_quorum_keeps_official_choice_totals_but_omits_legacy_binary_tally(self):
         existing = {"key": "house-2025-1", "yeas": 123, "nays": 45, "present": 9, "absent": 8}
         accepted, state = self.parse_fixture("clerk-2025-roll001.xml", 2025, 1, existing)
@@ -161,15 +138,14 @@ class HouseCollectorTests(unittest.TestCase):
         self.assertEqual(vote["parties"]["R"].keys(), {"Aye", "Nay", "Present", "Not Voting"})
 
     def test_synthetic_blank_result_overlay_stays_blank(self):
-        scenario = json.loads((self.FIXTURES / "special-house-rolls-synthetic.json").read_text())["blank_result_scenario"]
-        root = ET.parse(self.FIXTURES / scenario["source_fixture"]).getroot()
-        self.assertEqual(root.findtext("vote-metadata/vote-result"), "Johnson (LA)")
-        root.find("vote-metadata/vote-result").text = scenario["result"]
+        root = ET.parse(self.FIXTURES / "clerk-2023-roll018.xml").getroot()
+        self.assertEqual(root.findtext("vote-metadata/vote-result"), "McCarthy")
+        root.find("vote-metadata/vote-result").text = ""
         state = {"mode": "replay", "votes": [], "events": [], "sequence": 0}
         store = collector.Store.__new__(collector.Store)
         store.value, store.lock = state, threading.RLock()
         with patch.object(collector, "store", store), patch.object(collector.Store, "save", lambda self: None):
-            self.assertTrue(collector.parse_house(root, 2025, 2, scenario["source"]))
+            self.assertTrue(collector.parse_house(root, 2023, 18, "https://clerk.house.gov/evs/2023/roll018.xml"))
         self.assertEqual(store.value["votes"][0]["result"], "")
 
     def test_malformed_and_missing_totals_do_not_leak_or_invent_yeas_nays(self):
@@ -193,34 +169,53 @@ class HouseCollectorTests(unittest.TestCase):
         self.assertNotIn("nays", state["votes"][0])
 
     def test_sequential_replay_retains_each_special_house_roll(self):
-        synthetic = json.loads((self.FIXTURES / "special-house-rolls-synthetic.json").read_text())
         entries = [
-            (ET.parse(self.FIXTURES / "clerk-2025-roll001.xml").getroot(), 2025, 1,
-             "https://clerk.house.gov/evs/2025/roll001.xml",
+            (2025, 1,
              {"Yea": 0, "Nay": 0, "Present": 433, "Not Voting": 2}, "Passed"),
-            (ET.parse(self.FIXTURES / "clerk-2025-roll002.xml").getroot(), 2025, 2,
-             "https://clerk.house.gov/evs/2025/roll002.xml",
+            (2025, 2,
              {"Johnson (LA)": 218, "Jeffries": 215, "Emmer": 1, "Present": 0, "Not Voting": 0},
              "Johnson (LA)"),
+            (2025, 3, {"Yea": 216, "Nay": 210, "Present": 0, "Not Voting": 8}, "Passed"),
+            (2023, 18, {"McCarthy": 216, "Jeffries": 212, "Jordan": 2, "Biggs": 2,
+                        "Present": 2, "Not Voting": 0}, "McCarthy"),
+            (2023, 19, {"Yea": 155, "Nay": 279, "Present": 0, "Not Voting": 0}, "Failed"),
+            (2023, 20, {"McCarthy": 216, "Jeffries": 212, "Present": 6, "Not Voting": 0}, "McCarthy"),
         ]
-        entries.extend((self.synthetic_root(row), row["year"], row["roll_number"], row["source"],
-                        row["choice_totals"], row["result"]) for row in synthetic["rolls"])
-        state = {"mode": "replay", "votes": [], "events": [], "sequence": 0}
+        state = {"mode": "live", "votes": [], "events": [], "sequence": 0}
         store = collector.Store.__new__(collector.Store)
         store.value, store.lock = state, threading.RLock()
-        with patch.object(collector, "store", store), patch.object(collector.Store, "save", lambda self: None):
-            for root, year, number, source, expected_choices, expected_result in entries:
-                self.assertTrue(collector.parse_house(root, year, number, source))
-                vote = next(v for v in store.value["votes"] if v["key"] == f"house-{year}-{number}")
-                self.assertEqual(vote["source"], source)
-                self.assertEqual(vote["final_source"], source)
-                self.assertEqual(vote["choice_totals"], expected_choices)
-                self.assertEqual(vote["result"], expected_result)
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(collector, "DATA", Path(directory)), \
+                 patch.object(collector, "ARCHIVE_FILE", Path(directory) / "archive.sqlite"):
+                archive = collector.Archive()
+            try:
+                with patch.object(collector, "store", store), patch.object(collector, "archive", archive), \
+                     patch.object(collector.Store, "save", lambda self: None):
+                    for year, number, expected_choices, expected_result in entries:
+                        source = f"https://clerk.house.gov/evs/{year}/roll{number:03d}.xml"
+                        root = ET.parse(self.FIXTURES / f"clerk-{year}-roll{number:03d}.xml").getroot()
+                        self.assertTrue(collector.parse_house(root, year, number, source))
+                        vote = next(v for v in store.value["votes"] if v["key"] == f"house-{year}-{number}")
+                        self.assertEqual(vote["source"], source)
+                        self.assertEqual(vote["final_source"], source)
+                        self.assertEqual(vote["choice_totals"], expected_choices)
+                        self.assertEqual(vote["result"], expected_result)
+                        saved = json.loads(archive.db.execute(
+                            "SELECT payload FROM vote_snapshots WHERE vote_key=? ORDER BY id DESC LIMIT 1",
+                            (vote["key"],)).fetchone()[0])
+                        snapshot = build_snapshot({"votes": [saved], "events": [], "sources": {}},
+                                                  today=dt.date.fromisoformat(saved["final_at"][:10]))
+                        public = json.loads(json.dumps(snapshot))["votes"][0]
+                        for field in ("key", "choice_totals", "result", "vote_type", "members", "source", "final_source"):
+                            self.assertEqual(public[field], vote[field])
+            finally:
+                archive.db.close()
 
-        expected_keys = {f"house-{year}-{number}" for _, year, number, *_ in entries}
+        expected_keys = {f"house-{year}-{number}" for year, number, *_ in entries}
         self.assertEqual({vote["key"] for vote in store.value["votes"]}, expected_keys)
         self.assertEqual(len(store.value["votes"]), len(entries))
         self.assertEqual(store.value["votes"][0]["key"], "house-2023-20")
+        self.assertEqual(len({event["vote_key"] for event in store.value["events"]}), len(entries))
 
 
 if __name__ == "__main__":
