@@ -1,1 +1,2 @@
 congress_votes_local/widget.html whitespace=-blank-at-eol
+tests/fixtures/official-opening/*.xml -text whitespace=cr-at-eol,-blank-at-eol

@@ -7,5 +7,5 @@ Retrieved HTTP 200 directly from the official House Clerk and Senate LIS XML end
 - `senate-119-2-roll315.xml`: https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00315.xml (cloture 92–7, Dec. 17, 2026). `316`: https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00316.xml (Veto Overridden).
 - `senate-116-2-roll291.xml`: https://www.senate.gov/legislative/LIS/roll_call_votes/vote1162/vote_116_2_00291.xml (Jan. 1, 2021, outgoing session).
 - `senate-119-1-roll001.xml`: https://www.senate.gov/legislative/LIS/roll_call_votes/vote1191/vote_119_1_00001.xml (Jan. 9, 2025, incoming session).
-   
+
 Use the exact content for parser/detail replay. For index/menu/network conditions, use clearly labeled synthetic controls reproducing official identity and ordering, not a fabricated actual official vote. Fixture source copies are not evidence that any patch or replay has passed. Review #16/#17 changes together in isolated test state.
